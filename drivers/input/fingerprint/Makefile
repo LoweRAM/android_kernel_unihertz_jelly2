@@ -1,0 +1,1 @@
+obj-$(CONFIG_MTK_FINGERPRINT_SUPPORT) += sunwave/
