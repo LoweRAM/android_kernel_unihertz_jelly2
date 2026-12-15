@@ -1545,10 +1545,8 @@ int mtk_cfg80211_set_power_mgmt(struct wiphy *wiphy, struct net_device *ndev, bo
 		return -EFAULT;
 
 	if (enabled) {
-		if (timeout == -1)
-			rPowerMode.ePowerMode = Param_PowerModeFast_PSP;
-		else
-			rPowerMode.ePowerMode = Param_PowerModeMAX_PSP;
+		/* Use CAM instead of PSP to prevent packet loss and latency spikes */
+		rPowerMode.ePowerMode = Param_PowerModeCAM;
 	} else {
 		rPowerMode.ePowerMode = Param_PowerModeCAM;
 	}
