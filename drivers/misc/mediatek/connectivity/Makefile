@@ -171,6 +171,12 @@ endif
 
     endif
 
+    ifeq ($(CONFIG_MTK_COMBO_WIFI),y)
+        export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
+        export KBUILD_MODPOST_WARN := 1
+        obj-m += wlan/core/gen3/
+    endif
+
 # Otherwise we were called directly from the command line;
 # invoke the kernel build system.
 else
