@@ -231,7 +231,7 @@ HIF_OBJS += $(HIF_DIR)ahb_pdma.o
 else
 HIF_OBJS += $(HIF_DIR)ahb_cqdma.o
 endif
-ifneq ($(wildcard $(src)/$(PLAT_DIR)plat_priv.c),)
+ifneq ($(wildcard $(if $(KBUILD_EXTMOD),$(src),$(srctree)/$(src))/$(PLAT_DIR)plat_priv.c),)
 PLAT_OBJS := $(PLAT_DIR)plat_priv.o
 endif
 $(MODULE_NAME)-objs  += $(PLAT_OBJS)
