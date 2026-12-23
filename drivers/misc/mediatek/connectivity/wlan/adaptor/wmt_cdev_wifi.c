@@ -150,18 +150,21 @@ EXPORT_SYMBOL(update_driver_loaded_status);
 
 static int atoh(const char *str, uint32_t *hval)
 {
-	unsigned int i;
+	size_t i, len;
 	uint32_t val = 0;
 
-	WIFI_INFO_FUNC("*str : %s, len = %zu\n", str,
-			strlen((const char *)str));
-	for (i = 0; i < strlen((const char *)str); i++) {
+	if (!str || !hval)
+		return -EINVAL;
+
+	len = strnlen(str, 8);
+	WIFI_INFO_FUNC("*str : %.8s, len = %zu\n", str, len);
+	for (i = 0; i < len; i++) {
 		if (str[i] >= 'a' && str[i] <= 'f')
 			val = (val << 4) + (str[i] - 'a' + 10);
 		else if (str[i] >= 'A' && str[i] <= 'F')
 			val = (val << 4) + (str[i] - 'A' + 10);
-		else if (*(str + i) >= '0' && *(str + i) <= '9')
-			val = (val << 4) + (*(str + i) - '0');
+		else if (str[i] >= '0' && str[i] <= '9')
+			val = (val << 4) + (str[i] - '0');
 	}
 
 	*hval = val;
@@ -510,6 +513,10 @@ ssize_t WIFI_write(struct file *filp, const char __user *buf, size_t count, loff
 			void *ctx = NULL;
 
 			if (!strncmp(&local[7], "NVRAM", 5)) {
+				if (count < 12 || (count - 12) > U16_MAX) {
+					retval = -EINVAL;
+					goto done;
+				}
 				copy_size = count - 12;
 				buf += 12;
 				wait_cnt = 0;
@@ -529,11 +536,19 @@ ssize_t WIFI_write(struct file *filp, const char __user *buf, size_t count, loff
 				} else
 					WIFI_INFO_FUNC("Wi-Fi handler = %p\n", handler);
 			} else if (!strncmp(&local[7], "DRVCFG", 6)) {
+				if (count < 13 || (count - 13) > U16_MAX) {
+					retval = -EINVAL;
+					goto done;
+				}
 				copy_size = count - 13;
 				buf += 13;
 				handler = buf_handler[BUF_TYPE_DRV_CFG];
 				ctx = buf_handler_ctx[BUF_TYPE_DRV_CFG];
 			} else if (!strncmp(&local[7], "FWCFG", 5)) {
+				if (count < 12 || (count - 12) > U16_MAX) {
+					retval = -EINVAL;
+					goto done;
+				}
 				copy_size = count - 12;
 				buf += 12;
 				handler = buf_handler[BUF_TYPE_FW_CFG];
