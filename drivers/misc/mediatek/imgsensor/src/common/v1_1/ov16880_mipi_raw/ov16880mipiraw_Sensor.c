@@ -71,80 +71,79 @@ static struct imgsensor_info_struct imgsensor_info = {
 	/*0xf86cfdf4, checksum value for Camera Auto Test */
 	.checksum_value = 0x78779e1c,
 	.pre = {
-		.pclk = 108000000,	/*record different mode's pclk */
-		.linelength = 1122,	/*record different mode's linelength */
-		.framelength = 3214,	/*record different mode's framelength */
+		.pclk = 288000000,	/*record different mode's pclk */
+		.linelength = 2512,	/*record different mode's linelength */
+		.framelength = 3824,	/*record different mode's framelength */
 		/*record different mode's startx of grabwindow */
 		.startx = 0,
 		/*record different mode's starty of grabwindow */
 		.starty = 0,
-		/*2096,record different mode's width of grabwindow */
-		.grabwindow_width = 2112,
-		.grabwindow_height = 1568,	/*1568 */
-		.mipi_data_lp2hs_settle_dc = 40,	/*unit , ns */
+		.grabwindow_width = 2336,
+		.grabwindow_height = 1752,
+		.mipi_data_lp2hs_settle_dc = 85,	/*unit , ns */
 		/*     following for GetDefaultFramerateByScenario()    */
-		.mipi_pixel_rate = 216000000,
+		.mipi_pixel_rate = 590000000,
 		.max_framerate = 300,
 		},
 	.cap = {
-		.pclk = 108000000,
-		.linelength = 1122,
-		.framelength = 3214,
+		.pclk = 576000000,
+		.linelength = 5024,
+		.framelength = 3824,
 		.startx = 0,
 		.starty = 0,
-		.grabwindow_width = 4224,	/* 4192, */
-		.grabwindow_height = 3136,	/* 3104, */
-		.mipi_data_lp2hs_settle_dc = 40,	/* unit , ns */
-		.mipi_pixel_rate = 432000000,
+		.grabwindow_width = 4672,
+		.grabwindow_height = 3504,
+		.mipi_data_lp2hs_settle_dc = 105,	/* unit , ns */
+		.mipi_pixel_rate = 590000000,
 		.max_framerate = 300,
 		},
 	.cap1 = {
-		.pclk = 108000000,
-		.linelength = 2244,
-		.framelength = 3214,
+		.pclk = 288000000,
+		.linelength = 5024,
+		.framelength = 3824,
 		.startx = 0,
 		.starty = 0,
-		.grabwindow_width = 4224,
-		.grabwindow_height = 3136,
-		.mipi_data_lp2hs_settle_dc = 40,	/* unit , ns */
-		.mipi_pixel_rate = 432000000,
+		.grabwindow_width = 4672,
+		.grabwindow_height = 3504,
+		.mipi_data_lp2hs_settle_dc = 85,	/* unit , ns */
+		.mipi_pixel_rate = 280000000,
 		.max_framerate = 150,
 		},
 	.normal_video = {
-		.pclk = 108000000,
-		.linelength = 1122,
-		.framelength = 3214,
+		.pclk = 576000000,
+		.linelength = 5024,
+		.framelength = 3824,
 		.startx = 0,
 		.starty = 0,
-		.grabwindow_width = 4224,
-		.grabwindow_height = 3136,
-		.mipi_data_lp2hs_settle_dc = 40,	/* unit , ns */
-		.mipi_pixel_rate = 432000000,
+		.grabwindow_width = 4672,
+		.grabwindow_height = 3504,
+		.mipi_data_lp2hs_settle_dc = 105,	/* unit , ns */
+		.mipi_pixel_rate = 590000000,
 		.max_framerate = 300,
 		},
 	.hs_video = {
-		.pclk = 108000000,
-		.linelength = 1122,	/* 2968, */
-		.framelength = 804,	/* 674, */
+		.pclk = 576000000,
+		.linelength = 5024,
+		.framelength = 956,
 		.startx = 0,
 		.starty = 0,
-		.grabwindow_width = 1024,	/* 640 */
-		.grabwindow_height = 768,	/* 480 */
-		.mipi_data_lp2hs_settle_dc = 40,	/* unit , ns */
-		.mipi_pixel_rate = 432000000,
+		.grabwindow_width = 1280,
+		.grabwindow_height = 720,
+		.mipi_data_lp2hs_settle_dc = 85,	/* unit , ns */
+		.mipi_pixel_rate = 280000000,
 		.max_framerate = 1200,
 		},
 	.slim_video = {
-		.pclk = 108000000,
-		.linelength = 1122,	/* 9600,//2400, */
-		.framelength = 3214,	/* 834,//3328, */
+		.pclk = 576000000,
+		.linelength = 5024,
+		.framelength = 956,
 		.startx = 0,
 		.starty = 0,
-		.grabwindow_width = 2112,
-		.grabwindow_height = 1568,
-		.mipi_data_lp2hs_settle_dc = 40,	/* unit , ns */
-		.mipi_pixel_rate = 432000000,
-		.max_framerate = 300,
+		.grabwindow_width = 1280,
+		.grabwindow_height = 720,
+		.mipi_data_lp2hs_settle_dc = 85,	/* unit , ns */
+		.mipi_pixel_rate = 280000000,
+		.max_framerate = 1200,
 		},
 
 	.margin = 16,		/* sensor framelength & shutter margin */
@@ -221,20 +220,20 @@ static struct imgsensor_struct imgsensor = {
 /* Sensor output window information */
 static struct SENSOR_WINSIZE_INFO_STRUCT imgsensor_winsize_info[5] = {
 	/* Preview */
-{4256, 3152, 0, 8, 4256, 3144, 2128, 1572,
-	8, 2, 2112, 1568, 0, 0, 2112, 1568},
+{4704, 3536, 0, 8, 4704, 3520, 2352, 1760,
+	8, 2, 2336, 1752, 0, 0, 2336, 1752},
 	/* capture */
-{4256, 3152, 0, 8, 4232, 3144, 4232, 3144,
-	16, 8, 4224, 3136, 0, 0, 4224, 3136},
+{4704, 3536, 0, 8, 4704, 3520, 4704, 3520,
+	16, 8, 4672, 3504, 0, 0, 4672, 3504},
 	/* video */
-{4256, 3152, 0, 8, 4232, 3144, 4232, 3144,
-	16, 8, 4224, 3136, 0, 0, 4224, 3136},
-{4256, 3152, 64, 64, 4192, 3088, 1048, 772,
+{4704, 3536, 0, 8, 4704, 3520, 4704, 3520,
+	216, 558, 4272, 2404, 0, 0, 4272, 2404},
 	/* hs video */
-	4, 4, 1024, 768, 0, 0, 1024, 768},
+{4704, 3536, 1056, 1040, 2592, 1456, 1296, 728,
+	8, 4, 1280, 720, 0, 0, 1280, 720},
 	/* slim video */
-{4256, 3152, 0, 8, 4256, 3144, 2128, 1572,
-	8, 2, 2112, 1568, 0, 0, 2112, 1568}
+{4704, 3536, 1056, 1040, 2592, 1456, 1296, 728,
+	8, 4, 1280, 720, 0, 0, 1280, 720}
 };
 
 /* add from OV13855_v1_mirror_on_flip_off_mtk2.0.1.ini */
@@ -274,6 +273,8 @@ static void write_cmos_sensor(kal_uint32 addr, kal_uint32 para)
 	iWriteRegI2C(pu_send_cmd, 3, imgsensor.i2c_write_id);
 }
 
+#include "ov16880_stock_tables.h"
+
 static void set_dummy(void)
 {
 	/* check */
@@ -289,7 +290,9 @@ static void set_dummy(void)
 
 static kal_uint32 return_sensor_id(void)
 {
-	return ((read_cmos_sensor(0x300B) << 8) | read_cmos_sensor(0x300C));
+	return ((read_cmos_sensor(0x300A) << 16) |
+		(read_cmos_sensor(0x300B) << 8) |
+		read_cmos_sensor(0x300C));
 }
 
 static void set_max_framerate(UINT16 framerate, kal_bool min_framelength_en)
@@ -625,6 +628,8 @@ static void night_mode(kal_bool enable)
 static void sensor_init(void)
 {
 	LOG_INF("E\n");
+	stock_sensor_init();
+	return;
 	write_cmos_sensor(0x0100, 0x00);
 	write_cmos_sensor(0x0103, 0x01);
 	mdelay(10);
@@ -833,6 +838,8 @@ static void sensor_init(void)
 static void preview_setting(void)
 {
 	LOG_INF("E\n");
+	stock_preview_setting();
+	return;
 	write_cmos_sensor(0x0100, 0x00);
 	write_cmos_sensor(0x0303, 0x01);
 	write_cmos_sensor(0x3501, 0x40);
@@ -892,6 +899,10 @@ static void capture_setting(kal_uint16 currefps)
 	} else
 		capture_first_flag = 1;
 	if (capture_first_flag == 0) {
+		stock_capture_setting_30();
+		mdelay(20);
+		capture_first_flag = 1;
+		return;
 		write_cmos_sensor(0x0100, 0x00);
 
 		if (currefps == 300) {	/* 30fps for Normal capture & ZSD */

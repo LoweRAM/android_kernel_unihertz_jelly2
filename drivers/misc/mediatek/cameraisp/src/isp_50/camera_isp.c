@@ -8535,7 +8535,7 @@ irqreturn_t ISP_Irq_CAM(enum ISP_IRQ_TYPE_ENUM irq_module)
 				'A'+cardinalNum, sof_count[module],
 				cur_v_cnt);
 		}
-		if ((ISP_RD32(CAM_REG_CTL_SPARE2(reg_module)) % 0x100)
+		if (0 && (ISP_RD32(CAM_REG_CTL_SPARE2(reg_module)) % 0x100)
 			!= g_virtual_cq_cnt[module]) {
 			IrqStatus &= ~SOF_INT_ST;
 			IRQ_LOG_KEEPER(module, m_CurrentPPB, _LOG_INF,

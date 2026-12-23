@@ -64,7 +64,7 @@ static imgsensor_info_struct imgsensor_info = {
 	.checksum_value = 0x9e08861c,		//checksum value for Camera Auto Test
 	
 	.pre = {
-		.pclk = 137600000,				//record different mode's pclk
+		.pclk = 172800000,				//record different mode's pclk
 		.linelength = 0xD78,				//record different mode's linelength
 		.framelength = 0x534,			//record different mode's framelength
 		.startx = 2,					//record different mode's startx of grabwindow
@@ -72,12 +72,12 @@ static imgsensor_info_struct imgsensor_info = {
 		.grabwindow_width = 1632,		//record different mode's width of grabwindow
 		.grabwindow_height = 1224,		//record different mode's height of grabwindow
 		/*	 following for MIPIDataLowPwr2HighSpeedSettleDelayCount by different scenario	*/
-		.mipi_data_lp2hs_settle_dc = 85,//unit , ns
+		.mipi_data_lp2hs_settle_dc = 32,//unit , ns
 		/*	 following for GetDefaultFramerateByScenario()	*/
 		.max_framerate = 300,	
 	},
 	.cap = {
-		.pclk = 265600000,
+		.pclk = 172800000,
 		.linelength = 0xD78,
 		.framelength = 0x9F0,
 		.startx = 4,
@@ -85,28 +85,28 @@ static imgsensor_info_struct imgsensor_info = {
 		.grabwindow_width = 3264,
 		.grabwindow_height = 2448,
 		.mipi_data_lp2hs_settle_dc = 85,//unit , ns
-		.max_framerate = 300,
+		.max_framerate = 200,
 	},
 	.cap1 = {							//capture for PIP 24fps relative information, capture1 mode must use same framelength, linelength with Capture mode for shutter calculate
-		.pclk = 265600000,
+		.pclk = 172800000,
 		.linelength = 0xD78,
 		.framelength = 0x9F0,
 		.startx = 4,
 		.starty = 4,
 		.grabwindow_width = 3264,
 		.grabwindow_height = 2448,
-		.mipi_data_lp2hs_settle_dc = 85,//unit , ns
+		.mipi_data_lp2hs_settle_dc = 32,//unit , ns
 		.max_framerate = 240,	//less than 13M(include 13M),cap1 max framerate is 24fps,16M max framerate is 20fps, 20M max framerate is 15fps  
 	},
 	.normal_video = {
-		.pclk = 265600000,
+		.pclk = 172800000,
 		.linelength = 0xD78,
 		.framelength = 0x9F0,
 		.startx = 4,
 		.starty = 4,
 		.grabwindow_width = 3264,
 		.grabwindow_height = 2448,
-		.mipi_data_lp2hs_settle_dc = 85,//unit , ns
+		.mipi_data_lp2hs_settle_dc = 32,//unit , ns
 		.max_framerate = 300,
 	},
 	.hs_video = {
@@ -152,10 +152,10 @@ static imgsensor_info_struct imgsensor_info = {
 	.sensor_interface_type = SENSOR_INTERFACE_TYPE_MIPI,//sensor_interface_type
 	.mipi_sensor_type = MIPI_OPHY_NCSI2, //0,MIPI_OPHY_NCSI2;  1,MIPI_OPHY_CSI2
 	.mipi_settle_delay_mode = 1,//0,MIPI_SETTLEDELAY_AUTO; 1,MIPI_SETTLEDELAY_MANNUAL
-	.sensor_output_dataformat = SENSOR_OUTPUT_FORMAT_RAW_R,//sensor output first pixel color
+	.sensor_output_dataformat = SENSOR_OUTPUT_FORMAT_RAW_B,//sensor output first pixel color
 	.mclk = 24,//mclk value, suggest 24 or 26 for 24Mhz or 26Mhz
-	.mipi_lane_num = SENSOR_MIPI_4_LANE,//mipi lane num
-	.i2c_addr_table = {0x21, 0x20, 0xff},//record sensor support all write id addr, only supprt 4must end with 0xff
+	.mipi_lane_num = SENSOR_MIPI_2_LANE,//mipi lane num
+	.i2c_addr_table = {0x34, 0x21, 0x20, 0xff},//record sensor support all write id addr, only supprt 4must end with 0xff
 };
 
 
@@ -643,7 +643,7 @@ static void preview_setting(void)
 	write_cmos_sensor(0x300B,  0xFF);   
 	write_cmos_sensor(0x30EB,  0x05);   
 	write_cmos_sensor(0x30EB,  0x09);		  
-	write_cmos_sensor(0x0114,  0x03);   
+	write_cmos_sensor(0x0114,  0x01);   
 	write_cmos_sensor(0x0128,  0x00);   
 	write_cmos_sensor(0x012A,  0x18);   
 	write_cmos_sensor(0x012B,  0x00);   
@@ -674,11 +674,11 @@ static void preview_setting(void)
 	write_cmos_sensor(0x0304,  0x03);   
 	write_cmos_sensor(0x0305,  0x03);   
 	write_cmos_sensor(0x0306,  0x00);   
-	write_cmos_sensor(0x0307,  0x2B);   
+	write_cmos_sensor(0x0307,  0x36);   
 	write_cmos_sensor(0x0309,  0x0A);   
 	write_cmos_sensor(0x030B,  0x01);   
 	write_cmos_sensor(0x030C,  0x00);   
-	write_cmos_sensor(0x030D,  0x2E);   
+	write_cmos_sensor(0x030D,  0x6C);   
 	write_cmos_sensor(0x455E,  0x00);   
 	write_cmos_sensor(0x471E,  0x4B);   
 	write_cmos_sensor(0x4767,  0x0F);   
@@ -707,7 +707,7 @@ static void capture_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x300B,   0xFF); 
 		  write_cmos_sensor(0x30EB,   0x05); 
 		  write_cmos_sensor(0x30EB,   0x09); 
-		  write_cmos_sensor(0x0114,   0x03); 
+		  write_cmos_sensor(0x0114,   0x01); 
 		  write_cmos_sensor(0x0128,   0x00); 
 		  write_cmos_sensor(0x012A,   0x18); 
 		  write_cmos_sensor(0x012B,   0x00); 
@@ -738,11 +738,11 @@ static void capture_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x0304,   0x03); 
 		  write_cmos_sensor(0x0305,   0x03); 
 		  write_cmos_sensor(0x0306,   0x00); 
-		  write_cmos_sensor(0x0307,   0x53); //0x51
+		  write_cmos_sensor(0x0307,   0x36); //0x51
 		  write_cmos_sensor(0x0309,   0x0A); 
 		  write_cmos_sensor(0x030B,   0x01); 
 		  write_cmos_sensor(0x030C,   0x00); 
-		  write_cmos_sensor(0x030D,   0x56);//0x54 
+		  write_cmos_sensor(0x030D,   0x6C);//0x54 
 		  write_cmos_sensor(0x455E,   0x00); 
 		  write_cmos_sensor(0x471E,   0x4B); 
 		  write_cmos_sensor(0x4767,   0x0F); 
@@ -765,7 +765,7 @@ static void capture_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x300B,   0xFF); 
 		  write_cmos_sensor(0x30EB,   0x05); 
 		  write_cmos_sensor(0x30EB,   0x09); 
-		  write_cmos_sensor(0x0114,   0x03); 
+		  write_cmos_sensor(0x0114,   0x01); 
 		  write_cmos_sensor(0x0128,   0x00); 
 		  write_cmos_sensor(0x012A,   0x18); 
 		  write_cmos_sensor(0x012B,   0x00); 
@@ -796,11 +796,11 @@ static void capture_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x0304,   0x03); 
 		  write_cmos_sensor(0x0305,   0x03); 
 		  write_cmos_sensor(0x0306,   0x00); 
-		  write_cmos_sensor(0x0307,   0x53); //0x51
+		  write_cmos_sensor(0x0307,   0x36); //0x51
 		  write_cmos_sensor(0x0309,   0x0A); 
 		  write_cmos_sensor(0x030B,   0x01); 
 		  write_cmos_sensor(0x030C,   0x00); 
-		  write_cmos_sensor(0x030D,   0x56);//0x54 
+		  write_cmos_sensor(0x030D,   0x6C);//0x54 
 		  write_cmos_sensor(0x455E,   0x00); 
 		  write_cmos_sensor(0x471E,   0x4B); 
 		  write_cmos_sensor(0x4767,   0x0F); 
@@ -834,7 +834,7 @@ static void normal_video_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x300B,   0xFF); 
 		  write_cmos_sensor(0x30EB,   0x05); 
 		  write_cmos_sensor(0x30EB,   0x09); 
-		  write_cmos_sensor(0x0114,   0x03); 
+		  write_cmos_sensor(0x0114,   0x01); 
 		  write_cmos_sensor(0x0128,   0x00); 
 		  write_cmos_sensor(0x012A,   0x18); 
 		  write_cmos_sensor(0x012B,   0x00); 
@@ -865,11 +865,11 @@ static void normal_video_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x0304,   0x03); 
 		  write_cmos_sensor(0x0305,   0x03); 
 		  write_cmos_sensor(0x0306,   0x00); 
-		  write_cmos_sensor(0x0307,   0x53); //0x51
+		  write_cmos_sensor(0x0307,   0x36); //0x51
 		  write_cmos_sensor(0x0309,   0x0A); 
 		  write_cmos_sensor(0x030B,   0x01); 
 		  write_cmos_sensor(0x030C,   0x00); 
-		  write_cmos_sensor(0x030D,   0x56);//0x54 
+		  write_cmos_sensor(0x030D,   0x6C);//0x54 
 		  write_cmos_sensor(0x455E,   0x00); 
 		  write_cmos_sensor(0x471E,   0x4B); 
 		  write_cmos_sensor(0x4767,   0x0F); 
@@ -900,7 +900,7 @@ static void hs_video_setting(void)
 		write_cmos_sensor(0x300B,	0xFF); 
 		write_cmos_sensor(0x30EB,	0x05); 
 		write_cmos_sensor(0x30EB,	0x09); 
-		write_cmos_sensor(0x0114,	0x03); 
+		write_cmos_sensor(0x0114,	0x01); 
 		write_cmos_sensor(0x0128,	0x00); 
 		write_cmos_sensor(0x012A,	0x18); 
 		write_cmos_sensor(0x012B,	0x00); 
@@ -965,7 +965,7 @@ static void slim_video_setting(void)
 	write_cmos_sensor(0x300B,   0xFF); 
 	write_cmos_sensor(0x30EB,   0x05); 
 	write_cmos_sensor(0x30EB,   0x09); 
-	write_cmos_sensor(0x0114,   0x03); 
+	write_cmos_sensor(0x0114,   0x01); 
 	write_cmos_sensor(0x0128,   0x00); 
 	write_cmos_sensor(0x012A,   0x18); 
 	write_cmos_sensor(0x012B,   0x00); 

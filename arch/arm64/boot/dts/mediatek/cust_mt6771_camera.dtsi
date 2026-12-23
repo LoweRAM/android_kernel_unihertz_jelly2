@@ -287,7 +287,9 @@
 	pinctrl-33 = <&camera_pins_cam2_mclk_8ma>;
 
 	cam0_vcama-supply = <&mt_pmic_vcama2_ldo_reg>;
+	cam0_vcamd-supply = <&mt_pmic_vcamd_ldo_reg>;
 	cam0_vcamio-supply = <&mt_pmic_vcamio_ldo_reg>;
+	cam0_vldo28-supply = <&mt_pmic_vldo28_ldo_reg>;
 	cam1_vcama-supply = <&mt_pmic_vcama1_ldo_reg>;
 	cam1_vcamd-supply = <&mt_pmic_vcamd_ldo_reg>;
 	cam1_vcamio-supply = <&mt_pmic_vcamio_ldo_reg>;
