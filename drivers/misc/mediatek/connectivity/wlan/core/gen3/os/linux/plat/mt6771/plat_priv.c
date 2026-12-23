@@ -44,10 +44,10 @@ static DEFINE_MUTEX(grPmQosLock);
 int kalBoostCpu(unsigned int level)
 {
 	int i = 0;
-	static unsigned int requested;
 	struct ppm_limit_data freq_to_set[CLUSTER_NUM];
 
 #ifdef CONFIG_MTK_QOS_SUPPORT
+	static unsigned int requested;
 	static struct pm_qos_request wifi_qos_request;
 #endif
 
@@ -55,24 +55,25 @@ int kalBoostCpu(unsigned int level)
 		freq_to_set[i].max = -1; /* -1 means don't care */
 		freq_to_set[i].min = level ? MAX_CPU_FREQ : -1;
 	}
-	update_userlimit_cpu_freq(CPU_KIR_WIFI, CLUSTER_NUM, freq_to_set);
 
 #ifdef CONFIG_MTK_QOS_SUPPORT
-
 	mutex_lock(&grPmQosLock);
+	update_userlimit_cpu_freq(CPU_KIR_WIFI, CLUSTER_NUM, freq_to_set);
 	if (level) {
 		if (!requested) {
 			requested = 1;
 			pm_qos_add_request(&wifi_qos_request, PM_QOS_EMI_OPP, DDR_OPP_0);
+		} else {
+			pm_qos_update_request(&wifi_qos_request, DDR_OPP_0);
 		}
-		pm_qos_update_request(&wifi_qos_request, DDR_OPP_0);
 	} else if (requested) {
 		pm_qos_update_request(&wifi_qos_request, DDR_OPP_UNREQ);
 		pm_qos_remove_request(&wifi_qos_request);
 		requested = 0;
 	}
 	mutex_unlock(&grPmQosLock);
-
+#else
+	update_userlimit_cpu_freq(CPU_KIR_WIFI, CLUSTER_NUM, freq_to_set);
 #endif
 
 	return 0;
