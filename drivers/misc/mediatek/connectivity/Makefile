@@ -171,6 +171,12 @@ endif
 
     endif
 
+    ifeq ($(CONFIG_MTK_COMBO_BT),y)
+        export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
+        export KBUILD_MODPOST_WARN := 1
+        obj-m += bt/legacy/
+    endif
+
     ifeq ($(CONFIG_MTK_COMBO_WIFI),y)
         export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
         export KBUILD_MODPOST_WARN := 1
