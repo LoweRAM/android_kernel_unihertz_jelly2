@@ -11,7 +11,7 @@ ccflags-y += \
     -I$(srctree)/drivers/misc/mediatek/include \
     -I$(srctree)/drivers/misc/mediatek/include/mt-plat \
     -I$(srctree)/drivers/misc/mediatek/include/mt-plat/$(MTK_PLATFORM)/include \
-    -I$(srctree)/$(src)/include
+    -I$(if $(KBUILD_EXTMOD),$(src),$(srctree)/$(src))/include
 
 ifeq ($(CONFIG_MTK_CONN_LTE_IDC_SUPPORT),y)
     ccflags-y += -DWMT_IDC_SUPPORT=1

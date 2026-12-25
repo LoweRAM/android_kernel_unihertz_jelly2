@@ -74,10 +74,13 @@ int bt_dbg_get_bt_state(int par1, int par2, int par3)
 {
 	// 0x01: bt on, 0x00: bt off
 	BT_LOG_PRT_INFO("g_bt_turn_on[%d]\n", g_bt_turn_on);
+	if (mutex_lock_killable(&g_bt_lock))
+		return -EINTR;
 	_bt_dbg_reset_dump_buf();
 	g_bt_dump_buf[0] = g_bt_turn_on;
 	g_bt_dump_buf[1] = '\0';
 	g_bt_dump_buf_len = 2;
+	mutex_unlock(&g_bt_lock);
 	return 0;
 }
 
@@ -143,17 +146,40 @@ void bt_dbg_user_trx_cb(char *buf, int len)
 	unsigned int i = 0, evt_len = 0;
 	int ret = 0;
 
+	if (!buf || len <= 0)
+		return;
+
+	if (g_bt_dbg_st.rx_len < 0 ||
+	    len > (int)sizeof(g_bt_dbg_st.rx_buf) - g_bt_dbg_st.rx_len) {
+		BT_LOG_PRT_WARN("%s: rx_buf overflow (rx_len=%d, len=%d), resetting\n",
+				__func__, g_bt_dbg_st.rx_len, len);
+		g_bt_dbg_st.rx_len = 0;
+		memset(g_bt_dbg_st.rx_buf, 0, sizeof(g_bt_dbg_st.rx_buf));
+		return;
+	}
+
 	/* 1. bluedroid use partial read, this callback will enter several times
 	   2. this function read and parse the command_complete event */
 	memcpy(&g_bt_dbg_st.rx_buf[g_bt_dbg_st.rx_len], buf, len);
 	g_bt_dbg_st.rx_len += len;
 
-	// check the complete packet is read out by bluedroid
-	if(g_bt_dbg_st.rx_len != (g_bt_dbg_st.rx_buf[2] + 3))
+	/* wait until event header with payload length is available */
+	if (g_bt_dbg_st.rx_len < 3)
 		return;
 
+	// check the complete packet is read out by bluedroid
+	if (g_bt_dbg_st.rx_len != (g_bt_dbg_st.rx_buf[2] + 3))
+		return;
+
+	/* need opcode bytes [4..5] to match command_complete event */
+	if (g_bt_dbg_st.rx_len < 6) {
+		g_bt_dbg_st.rx_len = 0;
+		memset(g_bt_dbg_st.rx_buf, 0, sizeof(g_bt_dbg_st.rx_buf));
+		return;
+	}
+
 	// if this event is not the desire one, skip and reset buffer
-	if((g_bt_dbg_st.rx_buf[4] + (g_bt_dbg_st.rx_buf[5] << 8)) != g_bt_dbg_st.trx_opcode) {
+	if ((g_bt_dbg_st.rx_buf[4] + (g_bt_dbg_st.rx_buf[5] << 8)) != g_bt_dbg_st.trx_opcode) {
 		g_bt_dbg_st.rx_len = 0;
 		memset(g_bt_dbg_st.rx_buf, 0, sizeof(g_bt_dbg_st.rx_buf));
 		return;
@@ -165,11 +191,14 @@ void bt_dbg_user_trx_cb(char *buf, int len)
 	if(evt_len * 5 + 2 > BT_DBG_DUMP_BUF_SIZE)
 		return;
 
+	if (mutex_lock_killable(&g_bt_lock))
+		return;
 	_bt_dbg_reset_dump_buf();
 	for (i = 0; i < evt_len; i++) {
 		ret = snprintf(g_bt_dump_buf + 5*i, 6, "0x%02X ", ptr[i]);
 		if (ret < 0)  {
 			BT_LOG_PRT_ERR("error snprintf return value = [%d]\n", ret);
+			mutex_unlock(&g_bt_lock);
 			return;
 		}
 	}
@@ -177,6 +206,7 @@ void bt_dbg_user_trx_cb(char *buf, int len)
 	g_bt_dump_buf[5*evt_len] = '\n';
 	g_bt_dump_buf[5*evt_len + 1] = '\0';
 	g_bt_dump_buf_len = 5*evt_len + 1;
+	mutex_unlock(&g_bt_lock);
 
 	// complete trx process
 	complete(&g_bt_dbg_st.trx_comp);
@@ -200,16 +230,26 @@ void bt_dbg_user_trx_proc(char *cmd_raw)
 			return;
 		}
 		ptr = strsep(&pRaw, " ");
-		if (ptr != NULL) {
-			_osal_strtol(ptr, 16, &tmp);
-			hci_cmd[len++] = (unsigned char)tmp;
+		if (ptr != NULL && *ptr != '\0') {
+			if (_osal_strtol(ptr, 16, &tmp) == 0)
+				hci_cmd[len++] = (unsigned char)tmp;
+			else {
+				BT_LOG_PRT_ERR("%s: invalid hex token '%s'\n", __func__, ptr);
+				return;
+			}
 		}
+	}
+
+	if (len < 3) {
+		BT_LOG_PRT_ERR("%s: command too short (len=%u)\n", __func__, len);
+		return;
 	}
 
 	// Initialize rx variables
 	g_bt_dbg_st.rx_len = 0;
 	g_bt_dbg_st.trx_opcode = hci_cmd[1] + (hci_cmd[2] << 8);
 	memset(g_bt_dbg_st.rx_buf, 0, sizeof(g_bt_dbg_st.rx_buf));
+	reinit_completion(&g_bt_dbg_st.trx_comp);
 	BT_LOG_PRT_INFO_RAW(hci_cmd, len, "%s: len[%ud], TxCmd: ", __func__, len);
 
 	// Send command and wait for command_complete event
@@ -265,10 +305,12 @@ ssize_t bt_dbg_write(struct file *filp, const char __user *buffer, size_t count,
 	}
 
 	/* Mode 1: User trx flow: send command, get response */
-	if (0 == memcmp(buf, BT_DBG_USER_TRX_PREFIX, strlen(BT_DBG_USER_TRX_PREFIX))) {
-		if(!g_bt_turn_on) // only work when bt on
+	if (len >= strlen(BT_DBG_USER_TRX_PREFIX) &&
+	    0 == memcmp(buf, BT_DBG_USER_TRX_PREFIX, strlen(BT_DBG_USER_TRX_PREFIX))) {
+		if (!g_bt_turn_on) // only work when bt on
 			return len;
-		buf[len - 1] = '\0';
+		if (buf[len - 1] == '\n' || buf[len - 1] == '\r')
+			buf[len - 1] = '\0';
 		bt_dbg_user_trx_proc(buf + strlen(BT_DBG_USER_TRX_PREFIX));
 		return len;
 	}
@@ -307,7 +349,8 @@ ssize_t bt_dbg_write(struct file *filp, const char __user *buffer, size_t count,
 	}
 
 	BT_LOG_PRT_INFO("x(0x%08x), y(0x%08x), z(0x%08x)\n", x, y, z);
-	if (ARRAY_SIZE(bt_dev_dbg_struct) > x && NULL != bt_dev_dbg_struct[x].func) {
+	if (x >= 0 && ARRAY_SIZE(bt_dev_dbg_struct) > (size_t)x &&
+	    NULL != bt_dev_dbg_struct[x].func) {
 		if(!g_bt_turn_on && !bt_dev_dbg_struct[x].turn_off_availavle) {
 			BT_LOG_PRT_WARN("command id(0x%08x) only work when bt on!\n", x);
 		} else {
@@ -335,13 +378,14 @@ int bt_dev_dbg_init(void)
 	g_bt_dbg_st.trx_cb = bt_dbg_user_trx_cb;
 	init_completion(&g_bt_dbg_st.trx_comp);
 
-	g_bt_dbg_entry = proc_create(BT_DBG_PROCNAME, 0664, NULL, &bt_dbg_fops);
+	mutex_init(&g_bt_lock);
+
+	g_bt_dbg_entry = proc_create(BT_DBG_PROCNAME, 0644, NULL, &bt_dbg_fops);
 	if (g_bt_dbg_entry == NULL) {
 		BT_LOG_PRT_ERR("Unable to create [%s] bt proc entry\n", BT_DBG_PROCNAME);
+		mutex_destroy(&g_bt_lock);
 		i_ret = -1;
 	}
-
-	mutex_init(&g_bt_lock);
 
 	BT_LOG_PRT_INFO("create [%s] done\n", BT_DBG_PROCNAME);
 	return i_ret;
@@ -349,12 +393,12 @@ int bt_dev_dbg_init(void)
 
 int bt_dev_dbg_deinit(void)
 {
-	mutex_destroy(&g_bt_lock);
-
 	if (g_bt_dbg_entry != NULL) {
 		proc_remove(g_bt_dbg_entry);
 		g_bt_dbg_entry = NULL;
 	}
+
+	mutex_destroy(&g_bt_lock);
 
 	return 0;
 }

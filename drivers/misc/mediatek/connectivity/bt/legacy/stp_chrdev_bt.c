@@ -62,7 +62,9 @@ static struct device *stpbt_dev;
 static UINT8 i_buf[BT_BUFFER_SIZE]; /* Input buffer for read */
 static UINT8 o_buf[BT_BUFFER_SIZE]; /* Output buffer for write */
 
-static struct semaphore wr_mtx, rd_mtx;
+static DEFINE_SEMAPHORE(wr_mtx);
+static DEFINE_SEMAPHORE(rd_mtx);
+static DEFINE_MUTEX(bt_open_mtx);
 static struct wakeup_source *bt_wakelock;
 /* Wait queue for poll and read */
 static wait_queue_head_t inq;
@@ -121,10 +123,13 @@ static size_t bt_report_hw_error(char *buf, size_t count, loff_t *f_pos)
 {
 	size_t bytes_rest, bytes_read;
 
+	if (*f_pos < 0 || *f_pos >= (loff_t)sizeof(HCI_EVT_HW_ERROR))
+		return 0;
+
 	if (*f_pos == 0)
 		BT_LOG_PRT_INFO("Send Hardware Error event to stack to restart Bluetooth\n");
 
-	bytes_rest = sizeof(HCI_EVT_HW_ERROR) - *f_pos;
+	bytes_rest = sizeof(HCI_EVT_HW_ERROR) - (size_t)*f_pos;
 	bytes_read = count < bytes_rest ? count : bytes_rest;
 	memcpy(buf, HCI_EVT_HW_ERROR + *f_pos, bytes_read);
 	*f_pos += bytes_read;
@@ -199,7 +204,7 @@ static struct notifier_block bt_pm_notifier;
 static int bt_pm_notifier_callback(struct notifier_block *nb,
 		unsigned long event, void *dummy)
 {
-	BT_LOG_PRT_INFO("%s: btonflag[%d], event[%ld]", __func__, btonflag, event);
+	BT_LOG_PRT_INFO("%s: btonflag[%d], event[%lu]", __func__, btonflag, event);
 	switch (event) {
 		case PM_SUSPEND_PREPARE:
 		case PM_POST_SUSPEND:
@@ -241,9 +246,9 @@ static void bt_pm_notify_unregister(void)
 static VOID bt_cdev_rst_cb(ENUM_WMTDRV_TYPE_T src,
 			   ENUM_WMTDRV_TYPE_T dst, ENUM_WMTMSG_TYPE_T type, PVOID buf, UINT32 sz)
 {
-	ENUM_WMTRSTMSG_TYPE_T rst_msg;
+	ENUM_WMTRSTMSG_TYPE_T rst_msg = WMTRSTMSG_RESET_INVALID;
 
-	if (sz > sizeof(ENUM_WMTRSTMSG_TYPE_T)) {
+	if (!buf || sz > sizeof(ENUM_WMTRSTMSG_TYPE_T)) {
 		BT_LOG_PRT_WARN("Invalid message format!\n");
 		return;
 	}
@@ -518,8 +523,8 @@ ssize_t BT_read(struct file *filp, char __user *buf, size_t count, loff_t *f_pos
 	}
 
 	if (count > BT_BUFFER_SIZE) {
-		count = BT_BUFFER_SIZE;
 		BT_LOG_PRT_WARN("Shorten read count from %zd to %d\n", count, BT_BUFFER_SIZE);
+		count = BT_BUFFER_SIZE;
 	}
 
 	do {
@@ -542,7 +547,7 @@ ssize_t BT_read(struct file *filp, char __user *buf, size_t count, loff_t *f_pos
 			flag = 0;
 		} else {	/* Got something from STP driver */
 			// for bt_dbg user trx function
-			if (g_bt_dbg_st.trx_enable) {
+			if (g_bt_dbg_st.trx_enable && g_bt_dbg_st.trx_cb) {
 				g_bt_dbg_st.trx_cb(i_buf, retval);
 			}
 			//BT_LOG_PRT_DBG("Read bytes %d\n", retval);
@@ -645,16 +650,21 @@ static void pm_qos_release(struct work_struct *pwork)
 
 static int BT_open(struct inode *inode, struct file *file)
 {
-	if(btonflag) {
+	int ret = 0;
+
+	mutex_lock(&bt_open_mtx);
+	if (btonflag) {
 		BT_LOG_PRT_WARN("BT already on!\n");
-		return -EIO;
+		ret = -EIO;
+		goto out_unlock;
 	}
 	BT_LOG_PRT_INFO("major %d minor %d (pid %d)\n", imajor(inode), iminor(inode), current->pid);
 
 	/* Turn on BT */
 	if (mtk_wcn_wmt_func_on(WMTDRV_TYPE_BT) == MTK_WCN_BOOL_FALSE) {
 		BT_LOG_PRT_WARN("WMT turn on BT fail!\n");
-		return -EIO;
+		ret = -EIO;
+		goto out_unlock;
 	}
 
 	BT_LOG_PRT_INFO("WMT turn on BT OK!\n");
@@ -663,7 +673,8 @@ static int BT_open(struct inode *inode, struct file *file)
 
 		BT_LOG_PRT_ERR("STP is not ready!\n");
 		mtk_wcn_wmt_func_off(WMTDRV_TYPE_BT);
-		return -EIO;
+		ret = -EIO;
+		goto out_unlock;
 	}
 
 	mtk_wcn_stp_set_bluez(0);
@@ -681,9 +692,6 @@ static int BT_open(struct inode *inode, struct file *file)
 	bt_ftrace_flag = 1;
 	btonflag = 1;
 
-	sema_init(&wr_mtx, 1);
-	sema_init(&rd_mtx, 1);
-
 #ifdef CONFIG_MTK_CONNSYS_DEDICATED_LOG_PATH
 	bt_state_notify(ON);
 #endif
@@ -694,20 +702,27 @@ static int BT_open(struct inode *inode, struct file *file)
 	pm_qos_update_request(&qos_req, PM_QOS_DEFAULT_VALUE);
 	qos_ctrl.is_hold = FALSE;
 	qos_ctrl.task = create_singlethread_workqueue("pm_qos_task");
-	if (!qos_ctrl.task){
+	if (!qos_ctrl.task) {
 		BT_LOG_PRT_ERR("fail to create pm_qos_task");
-		return -EIO;
+		up(&qos_ctrl.sem);
+		ret = -EIO;
+		goto out_unlock;
 	}
 	INIT_DELAYED_WORK(&qos_ctrl.work, pm_qos_release);
 	up(&qos_ctrl.sem);
 #endif
 	bt_pm_notify_register();
 
-	return 0;
+out_unlock:
+	mutex_unlock(&bt_open_mtx);
+	return ret;
 }
 
 static int BT_close(struct inode *inode, struct file *file)
 {
+	int ret = 0;
+
+	mutex_lock(&bt_open_mtx);
 	BT_LOG_PRT_INFO("major %d minor %d (pid %d)\n", imajor(inode), iminor(inode), current->pid);
 
 	bt_pm_notify_unregister();
@@ -739,11 +754,14 @@ static int BT_close(struct inode *inode, struct file *file)
 
 	if (mtk_wcn_wmt_func_off(WMTDRV_TYPE_BT) == MTK_WCN_BOOL_FALSE) {
 		BT_LOG_PRT_ERR("WMT turn off BT fail!\n");
-		return -EIO;	/* Mostly, native program will not check this return value. */
+		ret = -EIO;	/* Mostly, native program will not check this return value. */
+		goto out_unlock;
 	}
 
 	BT_LOG_PRT_INFO("WMT turn off BT OK!\n");
-	return 0;
+out_unlock:
+	mutex_unlock(&bt_open_mtx);
+	return ret;
 }
 
 const struct file_operations BT_fops = {
@@ -782,6 +800,10 @@ static int BT_init(void)
 	alloc_ret = register_chrdev_region(dev, BT_devs, BT_DRIVER_NAME);
 	if (alloc_ret) {
 		BT_LOG_PRT_ERR("Failed to register device numbers\n");
+		if (bt_wakelock) {
+			wakeup_source_unregister(bt_wakelock);
+			bt_wakelock = NULL;
+		}
 		return alloc_ret;
 	}
 
@@ -831,6 +853,11 @@ error:
 
 	if (alloc_ret == 0)
 		unregister_chrdev_region(dev, BT_devs);
+
+	if (bt_wakelock) {
+		wakeup_source_unregister(bt_wakelock);
+		bt_wakelock = NULL;
+	}
 
 	return -1;
 }
