@@ -433,7 +433,7 @@ ssize_t BT_write_iter(struct kiocb *iocb, struct iov_iter *from)
 			goto OUT;
 		}
 
-		BT_LOG_PRT_DBG_RAW(o_buf, count, "%s: len[%d], TX: ", __func__, count);
+		BT_LOG_PRT_DBG_RAW(o_buf, count, "%s: len[%zu], TX: ", __func__, count);
 		retval = __bt_write(o_buf, count);
 	}
 
@@ -469,7 +469,7 @@ ssize_t BT_write(struct file *filp, const char __user *buf, size_t count, loff_t
 			goto OUT;
 		}
 
-		BT_LOG_PRT_DBG_RAW(o_buf, count, "%s: len[%d], TX: ", __func__, count);
+		BT_LOG_PRT_DBG_RAW(o_buf, count, "%s: len[%zu], TX: ", __func__, count);
 		retval = __bt_write(o_buf, count);
 	}
 
@@ -523,7 +523,7 @@ ssize_t BT_read(struct file *filp, char __user *buf, size_t count, loff_t *f_pos
 	}
 
 	if (count > BT_BUFFER_SIZE) {
-		BT_LOG_PRT_WARN("Shorten read count from %zd to %d\n", count, BT_BUFFER_SIZE);
+		BT_LOG_PRT_WARN("Shorten read count from %zu to %d\n", count, BT_BUFFER_SIZE);
 		count = BT_BUFFER_SIZE;
 	}
 
@@ -547,7 +547,7 @@ ssize_t BT_read(struct file *filp, char __user *buf, size_t count, loff_t *f_pos
 			flag = 0;
 		} else {	/* Got something from STP driver */
 			// for bt_dbg user trx function
-			if (g_bt_dbg_st.trx_enable && g_bt_dbg_st.trx_cb) {
+			if (READ_ONCE(g_bt_dbg_st.trx_enable) && g_bt_dbg_st.trx_cb) {
 				g_bt_dbg_st.trx_cb(i_buf, retval);
 			}
 			//BT_LOG_PRT_DBG("Read bytes %d\n", retval);

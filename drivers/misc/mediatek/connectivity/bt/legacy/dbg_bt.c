@@ -47,6 +47,8 @@ extern struct bt_dbg_st g_bt_dbg_st;
 extern UINT32 gBtDbgLevel;
 static struct proc_dir_entry *g_bt_dbg_entry;
 static struct mutex g_bt_lock;
+static DEFINE_MUTEX(g_bt_trx_lock);
+static bool g_bt_lock_init;
 static char g_bt_dump_buf[BT_DBG_DUMP_BUF_SIZE];
 static char *g_bt_dump_buf_ptr;
 static int g_bt_dump_buf_len;
@@ -187,7 +189,7 @@ void bt_dbg_user_trx_cb(char *buf, int len)
 
 	// desire rx event is received, write to read buffer as string
 	evt_len = g_bt_dbg_st.rx_len;
-	BT_LOG_PRT_INFO_RAW(g_bt_dbg_st.rx_buf, evt_len, "%s: len[%ud], RxEvt: ", __func__, evt_len);
+	BT_LOG_PRT_INFO_RAW(g_bt_dbg_st.rx_buf, evt_len, "%s: len[%u], RxEvt: ", __func__, evt_len);
 	if(evt_len * 5 + 2 > BT_DBG_DUMP_BUF_SIZE)
 		return;
 
@@ -207,6 +209,7 @@ void bt_dbg_user_trx_cb(char *buf, int len)
 	g_bt_dump_buf[5*evt_len + 1] = '\0';
 	g_bt_dump_buf_len = 5*evt_len + 1;
 	mutex_unlock(&g_bt_lock);
+	g_bt_dbg_st.rx_len = 0;
 
 	// complete trx process
 	complete(&g_bt_dbg_st.trx_comp);
@@ -220,29 +223,31 @@ void bt_dbg_user_trx_proc(char *cmd_raw)
 	long tmp = 0;
 	char *ptr = NULL, *pRaw = NULL;
 
+	if (mutex_lock_killable(&g_bt_trx_lock))
+		return;
+
 	// Parse command raw data
 	memset(hci_cmd, 0, sizeof(hci_cmd));
 	pRaw = cmd_raw;
-	ptr = cmd_raw;
-	while(*ptr != '\0' && pRaw != NULL) {
+	while (pRaw != NULL) {
 		if (len > LEN_64 - 1) {
 			BT_LOG_PRT_INFO("%s: skip since cmd length exceed!", __func__);
-			return;
+			goto out_unlock;
 		}
 		ptr = strsep(&pRaw, " ");
 		if (ptr != NULL && *ptr != '\0') {
-			if (_osal_strtol(ptr, 16, &tmp) == 0)
+			if (_osal_strtol(ptr, 16, &tmp) == 0 && tmp >= 0 && tmp <= 0xff) {
 				hci_cmd[len++] = (unsigned char)tmp;
-			else {
-				BT_LOG_PRT_ERR("%s: invalid hex token '%s'\n", __func__, ptr);
-				return;
+			} else {
+				BT_LOG_PRT_ERR("%s: invalid hex byte '%s'\n", __func__, ptr);
+				goto out_unlock;
 			}
 		}
 	}
 
 	if (len < 3) {
 		BT_LOG_PRT_ERR("%s: command too short (len=%u)\n", __func__, len);
-		return;
+		goto out_unlock;
 	}
 
 	// Initialize rx variables
@@ -250,14 +255,21 @@ void bt_dbg_user_trx_proc(char *cmd_raw)
 	g_bt_dbg_st.trx_opcode = hci_cmd[1] + (hci_cmd[2] << 8);
 	memset(g_bt_dbg_st.rx_buf, 0, sizeof(g_bt_dbg_st.rx_buf));
 	reinit_completion(&g_bt_dbg_st.trx_comp);
-	BT_LOG_PRT_INFO_RAW(hci_cmd, len, "%s: len[%ud], TxCmd: ", __func__, len);
+	BT_LOG_PRT_INFO_RAW(hci_cmd, len, "%s: len[%u], TxCmd: ", __func__, len);
 
 	// Send command and wait for command_complete event
-	g_bt_dbg_st.trx_enable = TRUE;
-	send_hci_frame(hci_cmd, len);
+	WRITE_ONCE(g_bt_dbg_st.trx_enable, TRUE);
+	if (send_hci_frame(hci_cmd, len) < 0) {
+		BT_LOG_PRT_ERR("%s: send_hci_frame failed!\n", __func__);
+		WRITE_ONCE(g_bt_dbg_st.trx_enable, FALSE);
+		goto out_unlock;
+	}
 	if (!wait_for_completion_timeout(&g_bt_dbg_st.trx_comp, msecs_to_jiffies(2000)))
 		BT_LOG_PRT_ERR("%s: wait event timeout!", __func__);
-	g_bt_dbg_st.trx_enable = FALSE;
+	WRITE_ONCE(g_bt_dbg_st.trx_enable, FALSE);
+
+out_unlock:
+	mutex_unlock(&g_bt_trx_lock);
 }
 
 ssize_t bt_dbg_write(struct file *filp, const char __user *buffer, size_t count, loff_t *f_pos)
@@ -318,16 +330,16 @@ ssize_t bt_dbg_write(struct file *filp, const char __user *buffer, size_t count,
 	/* Mode 2: Debug cmd flow, parse three parameters */
 	pBuf = buf;
 	pToken = strsep(&pBuf, pDelimiter);
-	if (pToken != NULL) {
-		_osal_strtol(pToken, 16, &res);
+	res = 0;
+	if (pToken != NULL && *pToken != '\0' && _osal_strtol(pToken, 16, &res) == 0) {
 		x = (int)res;
 	} else {
 		x = 0;
 	}
 
 	pToken = strsep(&pBuf, "\t\n ");
-	if (pToken != NULL) {
-		_osal_strtol(pToken, 16, &res);
+	res = 0;
+	if (pToken != NULL && *pToken != '\0' && _osal_strtol(pToken, 16, &res) == 0) {
 		y = (int)res;
 		BT_LOG_PRT_INFO("y = 0x%08x\n", y);
 	} else {
@@ -338,8 +350,8 @@ ssize_t bt_dbg_write(struct file *filp, const char __user *buffer, size_t count,
 	}
 
 	pToken = strsep(&pBuf, "\t\n ");
-	if (pToken != NULL) {
-		_osal_strtol(pToken, 16, &res);
+	res = 0;
+	if (pToken != NULL && *pToken != '\0' && _osal_strtol(pToken, 16, &res) == 0) {
 		z = (int)res;
 	} else {
 		z = 10;
@@ -379,12 +391,14 @@ int bt_dev_dbg_init(void)
 	init_completion(&g_bt_dbg_st.trx_comp);
 
 	mutex_init(&g_bt_lock);
+	g_bt_lock_init = true;
 
 	g_bt_dbg_entry = proc_create(BT_DBG_PROCNAME, 0644, NULL, &bt_dbg_fops);
 	if (g_bt_dbg_entry == NULL) {
 		BT_LOG_PRT_ERR("Unable to create [%s] bt proc entry\n", BT_DBG_PROCNAME);
 		mutex_destroy(&g_bt_lock);
-		i_ret = -1;
+		g_bt_lock_init = false;
+		return -1;
 	}
 
 	BT_LOG_PRT_INFO("create [%s] done\n", BT_DBG_PROCNAME);
@@ -398,7 +412,10 @@ int bt_dev_dbg_deinit(void)
 		g_bt_dbg_entry = NULL;
 	}
 
-	mutex_destroy(&g_bt_lock);
+	if (g_bt_lock_init) {
+		mutex_destroy(&g_bt_lock);
+		g_bt_lock_init = false;
+	}
 
 	return 0;
 }
