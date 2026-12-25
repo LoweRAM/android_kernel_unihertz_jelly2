@@ -1446,7 +1446,7 @@ static void stock_preview_setting(void)
 	write_cmos_sensor(0x5d27, 0x04);
 	write_cmos_sensor(0x5d3a, 0x50);
 	write_cmos_sensor(0x3820, 0x81);
-	write_cmos_sensor(0x3821, 0x02);
+	write_cmos_sensor(0x3821, 0x06);
 	write_cmos_sensor(0x4000, 0x17);
 	write_cmos_sensor(0x5000, 0x9b);
 	write_cmos_sensor(0x5002, 0x1c);
@@ -1663,7 +1663,7 @@ static void stock_capture_setting_30(void)
 	write_cmos_sensor(0x5d27, 0x08);
 	write_cmos_sensor(0x5d3a, 0x58);
 	write_cmos_sensor(0x3820, 0x80);
-	write_cmos_sensor(0x3821, 0x00);
+	write_cmos_sensor(0x3821, 0x04);
 	write_cmos_sensor(0x4000, 0x17);
 	write_cmos_sensor(0x5000, 0x9b);
 	write_cmos_sensor(0x5002, 0x0c);

@@ -665,6 +665,7 @@ static void preview_setting(void)
 	write_cmos_sensor(0x016F,  0xD0);   
 	write_cmos_sensor(0x0170,  0x01);   
 	write_cmos_sensor(0x0171,  0x01);   
+	write_cmos_sensor(0x0172,  0x03);   
 	write_cmos_sensor(0x0174,  0x01);   
 	write_cmos_sensor(0x0175,  0x01);   
 	write_cmos_sensor(0x018C,  0x0A);   
@@ -729,6 +730,7 @@ static void capture_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x016F,   0xA0); 
 		  write_cmos_sensor(0x0170,   0x01); 
 		  write_cmos_sensor(0x0171,   0x01); 
+		  write_cmos_sensor(0x0172,   0x03); 
 		  write_cmos_sensor(0x0174,   0x00); 
 		  write_cmos_sensor(0x0175,   0x00); 
 		  write_cmos_sensor(0x018C,   0x0A); 
@@ -787,6 +789,7 @@ static void capture_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x016F,   0xA0); 
 		  write_cmos_sensor(0x0170,   0x01); 
 		  write_cmos_sensor(0x0171,   0x01); 
+		  write_cmos_sensor(0x0172,   0x03); 
 		  write_cmos_sensor(0x0174,   0x00); 
 		  write_cmos_sensor(0x0175,   0x00); 
 		  write_cmos_sensor(0x018C,   0x0A); 
@@ -856,6 +859,7 @@ static void normal_video_setting(kal_uint16 currefps)
 		  write_cmos_sensor(0x016F,   0xA0); 
 		  write_cmos_sensor(0x0170,   0x01); 
 		  write_cmos_sensor(0x0171,   0x01); 
+		  write_cmos_sensor(0x0172,   0x03); 
 		  write_cmos_sensor(0x0174,   0x00); 
 		  write_cmos_sensor(0x0175,   0x00); 
 		  write_cmos_sensor(0x018C,   0x0A); 
@@ -922,6 +926,7 @@ static void hs_video_setting(void)
 		write_cmos_sensor(0x016F,	0x38); 
 		write_cmos_sensor(0x0170,	0x01); 
 		write_cmos_sensor(0x0171,	0x01); 
+		write_cmos_sensor(0x0172,	0x03); 
 		write_cmos_sensor(0x0174,	0x00); 
 		write_cmos_sensor(0x0175,	0x00); 
 		write_cmos_sensor(0x018C,	0x0A); 
@@ -987,6 +992,7 @@ static void slim_video_setting(void)
 	write_cmos_sensor(0x016F,   0x9E); 
 	write_cmos_sensor(0x0170,   0x01); 
 	write_cmos_sensor(0x0171,   0x01); 
+	write_cmos_sensor(0x0172,   0x03); 
 	write_cmos_sensor(0x0174,   0x01); 
 	write_cmos_sensor(0x0175,   0x01); 
 	write_cmos_sensor(0x018C,   0x0A); 
