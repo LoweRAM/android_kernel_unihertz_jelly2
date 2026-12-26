@@ -2783,11 +2783,13 @@ signed int fm_env_destroy(void)
 
 	WCN_DBG(FM_NTC | MAIN, "%s\n", __func__);
 
-	fm_link_release();
-
 	ret = fm_ops_unregister(&fm_low_ops);
-	if (ret)
+	if (ret) {
+		fm_link_release();
 		return ret;
+	}
+
+	fm_link_release();
 
 	WCN_DBG(FM_NTC | MAIN, "fm ops unregistered\n");
 
