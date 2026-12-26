@@ -1,0 +1,67 @@
+/* SPDX-License-Identifier: GPL-2.0 */
+/* Minimal declarations duplicated from connectivity/common wmt_exp.h for driver isolation */
+
+#ifndef _WMT_EXP_H_
+#define _WMT_EXP_H_
+
+#include "osal_typedef.h"
+
+typedef enum _ENUM_WMTDRV_TYPE_T {
+	WMTDRV_TYPE_BT = 0,
+	WMTDRV_TYPE_FM = 1,
+	WMTDRV_TYPE_GPS = 2,
+	WMTDRV_TYPE_WIFI = 3,
+	WMTDRV_TYPE_WMT = 4,
+	WMTDRV_TYPE_ANT = 5,
+	WMTDRV_TYPE_STP = 6,
+	WMTDRV_TYPE_SDIO1 = 7,
+	WMTDRV_TYPE_SDIO2 = 8,
+	WMTDRV_TYPE_LPBK = 9,
+	WMTDRV_TYPE_COREDUMP = 10,
+	WMTDRV_TYPE_GPSL5 = 11,
+	WMTDRV_TYPE_MAX
+} ENUM_WMTDRV_TYPE_T, *P_ENUM_WMTDRV_TYPE_T;
+
+typedef enum _ENUM_WMTMSG_TYPE_T {
+	WMTMSG_TYPE_POWER_ON = 0,
+	WMTMSG_TYPE_POWER_OFF = 1,
+	WMTMSG_TYPE_RESET = 2,
+	WMTMSG_TYPE_STP_RDY = 3,
+	WMTMSG_TYPE_HW_FUNC_ON = 4,
+	WMTMSG_TYPE_MAX
+} ENUM_WMTMSG_TYPE_T, *P_ENUM_WMTMSG_TYPE_T;
+
+typedef enum _ENUM_WMTRSTMSG_TYPE_T {
+	WMTRSTMSG_RESET_START = 0x0,
+	WMTRSTMSG_RESET_END = 0x1,
+	WMTRSTMSG_RESET_END_FAIL = 0x2,
+	WMTRSTMSG_RESET_MAX,
+	WMTRSTMSG_RESET_INVALID = 0xff
+} ENUM_WMTRSTMSG_TYPE_T, *P_ENUM_WMTRSTMSG_TYPE_T;
+
+typedef enum _ENUM_WMTCHIN_TYPE_T {
+	WMTCHIN_CHIPID = 0x0,
+	WMTCHIN_HWVER = WMTCHIN_CHIPID + 1,
+	WMTCHIN_MAPPINGHWVER = WMTCHIN_HWVER + 1,
+	WMTCHIN_FWVER = WMTCHIN_MAPPINGHWVER + 1,
+	WMTCHIN_IPVER = WMTCHIN_FWVER + 1,
+	WMTCHIN_ADIE = WMTCHIN_IPVER + 1,
+	WMTCHIN_MAX,
+} ENUM_WMT_CHIPINFO_TYPE_T, *P_ENUM_WMT_CHIPINFO_TYPE_T;
+
+typedef void (*PF_WMT_CB)(ENUM_WMTDRV_TYPE_T,
+			  ENUM_WMTDRV_TYPE_T,
+			  ENUM_WMTMSG_TYPE_T,
+			  void *,
+			  unsigned int);
+
+extern MTK_WCN_BOOL mtk_wcn_wmt_func_on(ENUM_WMTDRV_TYPE_T type);
+extern MTK_WCN_BOOL mtk_wcn_wmt_func_off(ENUM_WMTDRV_TYPE_T type);
+extern MTK_WCN_BOOL mtk_wcn_wmt_assert(ENUM_WMTDRV_TYPE_T type, UINT32 reason);
+extern INT32 mtk_wcn_wmt_msgcb_reg(ENUM_WMTDRV_TYPE_T eType, PF_WMT_CB pCb);
+extern INT32 mtk_wcn_wmt_msgcb_unreg(ENUM_WMTDRV_TYPE_T eType);
+extern UINT32 mtk_wcn_wmt_ic_info_get(ENUM_WMT_CHIPINFO_TYPE_T type);
+extern INT8 mtk_wcn_wmt_co_clock_flag_get(VOID);
+extern UINT32 mtk_wmt_get_gps_lna_pin_num(VOID);
+
+#endif /* _WMT_EXP_H_ */
