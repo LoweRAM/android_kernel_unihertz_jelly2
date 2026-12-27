@@ -881,6 +881,7 @@ static void u2_phy_instance_power_on(struct mtk_tphy *tphy,
 	mtk_phy_set_bits(com + U3P_USBPHYACR6, PA6_RG_U2_OTG_VBUSCMP_EN);
 
 	if (instance->force_device_mode) {
+		/* Force peripheral session state: VBUSVALID|AVALID|BVALID|IDDIG=1, SESSEND=0 */
 		u32 force_mask = P2C_FORCE_VBUSVALID | P2C_FORCE_SESSEND |
 				 P2C_FORCE_BVALID | P2C_FORCE_AVALID |
 				 P2C_FORCE_IDDIG;

@@ -2,6 +2,7 @@
 /dts-v1/;
 
 #include <dt-bindings/interrupt-controller/irq.h>
+#include <dt-bindings/phy/phy.h>
 #include "mt6771.dtsi"
 #include "mt6358.dtsi"
 
@@ -20,6 +21,7 @@
 		ranges;
 		bootargs = "bootopt=64S3,32N2,64N2 console=tty0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused loglevel=8 panic=15";
 
+		/* Unreserved in /reserved-memory: LK bootloops on extra nodes here */
 		framebuffer@7f670000 {
 			compatible = "simple-framebuffer";
 			reg = <0 0x7f670000 0 0x590000>;
@@ -91,6 +93,19 @@
 /* Disable IOMMU during initial bring-up */
 &iommu {
 	status = "disabled";
+};
+
+&gpu {
+	mali-supply = <&mt6358_vgpu_reg>;
+	sram-supply = <&mt6358_vsram_gpu_reg>;
+};
+
+&mfg {
+	domain-supply = <&mt6358_vgpu_reg>;
+};
+
+&mfg_async {
+	domain-supply = <&mt6358_vsram_gpu_reg>;
 };
 
 &pmic {
