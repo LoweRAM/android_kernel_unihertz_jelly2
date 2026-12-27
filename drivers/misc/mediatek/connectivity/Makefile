@@ -171,29 +171,29 @@ endif
 
     endif
 
-    ifeq ($(CONFIG_MTK_COMBO_BT),y)
+    ifneq ($(CONFIG_WLAN_DRV_BUILD_IN),y)
         export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
-        export KBUILD_MODPOST_WARN := 1
-        obj-m += bt/legacy/
-    endif
 
-    ifeq ($(CONFIG_MTK_GPS_SUPPORT),y)
-        export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
-        export KBUILD_MODPOST_WARN := 1
-        obj-m += gps/
-    endif
+        ifneq ($(CONFIG_MTK_COMBO),)
+            obj-m += wmt_drv/
+        endif
 
-    ifeq ($(CONFIG_MTK_FMRADIO),y)
-        export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
-        export KBUILD_MODPOST_WARN := 1
-        obj-m += fmradio/
-    endif
+        ifeq ($(CONFIG_MTK_COMBO_BT),y)
+            obj-m += bt/legacy/
+        endif
 
-    ifeq ($(CONFIG_MTK_COMBO_WIFI),y)
-        export AUTOCONF_H := $(objtree)/include/generated/autoconf.h
-        export KBUILD_MODPOST_WARN := 1
-        obj-m += wlan/adaptor/
-        obj-m += wlan/core/gen3/
+        ifeq ($(CONFIG_MTK_GPS_SUPPORT),y)
+            obj-m += gps/
+        endif
+
+        ifeq ($(CONFIG_MTK_FMRADIO),y)
+            obj-m += fmradio/
+        endif
+
+        ifeq ($(CONFIG_MTK_COMBO_WIFI),y)
+            obj-m += wlan/adaptor/
+            obj-m += wlan/core/gen3/
+        endif
     endif
 
 # Otherwise we were called directly from the command line;
