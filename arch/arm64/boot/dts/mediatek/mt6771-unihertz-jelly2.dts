@@ -102,7 +102,7 @@
 	dr_mode = "peripheral";
 	maximum-speed = "high-speed";
 	phys = <&u2port0 PHY_TYPE_USB2>;
-	vusb33-supply = <&mt6358_vusb_reg>;
+	mediatek,u3p-dis-msk = <1>;
 	status = "okay";
 };
 
