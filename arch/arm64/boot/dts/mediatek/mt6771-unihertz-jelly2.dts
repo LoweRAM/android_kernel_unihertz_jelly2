@@ -19,7 +19,16 @@
 		#address-cells = <2>;
 		#size-cells = <2>;
 		ranges;
-		bootargs = "console=tty0 console=ttyS0,921600n1 clk_ignore_unused pd_ignore_unused regulator_ignore_unused earlycon loglevel=8 panic=15";
+		bootargs = "bootopt=64S3,32N2,64N2 console=tty0 clk_ignore_unused pd_ignore_unused regulator_ignore_unused loglevel=8 panic=15";
+
+		framebuffer@7f670000 {
+			compatible = "simple-framebuffer";
+			reg = <0 0x7f670000 0 0x590000>;
+			format = "a8r8g8b8";
+			width = <480>;
+			height = <854>;
+			stride = <1920>;
+		};
 	};
 
 	memory@40000000 {
@@ -36,14 +45,6 @@
 			compatible = "shared-dma-pool";
 			reg = <0 0x50000000 0 0x1400000>;
 			no-map;
-		};
-
-		ramoops@56000000 {
-			compatible = "ramoops";
-			reg = <0 0x56000000 0 0x100000>;
-			record-size = <0x20000>;
-			console-size = <0x40000>;
-			pmsg-size = <0x20000>;
 		};
 	};
 };
@@ -99,6 +100,8 @@
 
 &ssusb {
 	dr_mode = "peripheral";
+	maximum-speed = "high-speed";
+	phys = <&u2port0 PHY_TYPE_USB2>;
 	vusb33-supply = <&mt6358_vusb_reg>;
 	status = "okay";
 };
