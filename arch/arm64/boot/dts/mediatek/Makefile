@@ -3,6 +3,7 @@ dtb-$(CONFIG_ARCH_MEDIATEK) += mt2712-evb.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6755-evb.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6771-gigaset-gs4-minimal-dtbo.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6771-gigaset-gs4.dtb
+dtb-$(CONFIG_ARCH_MEDIATEK) += mt6771-unihertz-jelly2-minimal-dtbo.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6771-unihertz-jelly2.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6779-evb.dtb
 dtb-$(CONFIG_ARCH_MEDIATEK) += mt6795-evb.dtb
