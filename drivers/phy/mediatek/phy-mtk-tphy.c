@@ -339,6 +339,7 @@ struct mtk_phy_instance {
 	int pre_emphasis;
 	bool bc12_en;
 	bool type_force_mode;
+	bool force_device_mode;
 };
 
 struct mtk_tphy {
@@ -879,12 +880,22 @@ static void u2_phy_instance_power_on(struct mtk_tphy *tphy,
 	/* OTG Enable */
 	mtk_phy_set_bits(com + U3P_USBPHYACR6, PA6_RG_U2_OTG_VBUSCMP_EN);
 
-	mtk_phy_set_bits(com + U3P_U2PHYDTM1,
-			 P2C_RG_VBUSVALID | P2C_RG_AVALID | P2C_RG_BVALID |
-			 P2C_RG_IDDIG | P2C_FORCE_VBUSVALID | P2C_FORCE_SESSEND |
-			 P2C_FORCE_BVALID | P2C_FORCE_AVALID | P2C_FORCE_IDDIG);
+	if (instance->force_device_mode) {
+		u32 force_mask = P2C_FORCE_VBUSVALID | P2C_FORCE_SESSEND |
+				 P2C_FORCE_BVALID | P2C_FORCE_AVALID |
+				 P2C_FORCE_IDDIG;
+		u32 val_mask = P2C_RG_VBUSVALID | P2C_RG_SESSEND |
+			       P2C_RG_BVALID | P2C_RG_AVALID | P2C_RG_IDDIG;
+		u32 val = P2C_RG_VBUSVALID | P2C_RG_AVALID |
+			  P2C_RG_BVALID | P2C_RG_IDDIG | force_mask;
 
-	mtk_phy_clear_bits(com + U3P_U2PHYDTM1, P2C_RG_SESSEND);
+		mtk_phy_update_bits(com + U3P_U2PHYDTM1,
+				    force_mask | val_mask, val);
+	} else {
+		mtk_phy_set_bits(com + U3P_U2PHYDTM1,
+				 P2C_RG_VBUSVALID | P2C_RG_AVALID);
+		mtk_phy_clear_bits(com + U3P_U2PHYDTM1, P2C_RG_SESSEND);
+	}
 
 	if (tphy->pdata->avoid_rx_sen_degradation && index) {
 		mtk_phy_set_bits(com + U3D_U2PHYDCR0, P2C_RG_SIF_U2PLL_FORCE_ON);
@@ -904,9 +915,19 @@ static void u2_phy_instance_power_off(struct mtk_tphy *tphy,
 	/* OTG Disable */
 	mtk_phy_clear_bits(com + U3P_USBPHYACR6, PA6_RG_U2_OTG_VBUSCMP_EN);
 
-	mtk_phy_clear_bits(com + U3P_U2PHYDTM1, P2C_RG_VBUSVALID | P2C_RG_AVALID);
-
-	mtk_phy_set_bits(com + U3P_U2PHYDTM1, P2C_RG_SESSEND);
+	if (instance->force_device_mode) {
+		mtk_phy_update_bits(com + U3P_U2PHYDTM1,
+				    P2C_FORCE_VBUSVALID | P2C_FORCE_SESSEND |
+				    P2C_FORCE_BVALID | P2C_FORCE_AVALID |
+				    P2C_FORCE_IDDIG | P2C_RG_VBUSVALID |
+				    P2C_RG_SESSEND | P2C_RG_BVALID |
+				    P2C_RG_AVALID | P2C_RG_IDDIG,
+				    P2C_RG_SESSEND);
+	} else {
+		mtk_phy_clear_bits(com + U3P_U2PHYDTM1,
+				   P2C_RG_VBUSVALID | P2C_RG_AVALID);
+		mtk_phy_set_bits(com + U3P_U2PHYDTM1, P2C_RG_SESSEND);
+	}
 
 	if (tphy->pdata->avoid_rx_sen_degradation && index) {
 		mtk_phy_clear_bits(com + U3P_U2PHYDTM0, P2C_RG_SUSPENDM | P2C_FORCE_SUSPENDM);
@@ -1153,6 +1174,8 @@ static void phy_parse_property(struct mtk_tphy *tphy,
 				 &instance->discth);
 	device_property_read_u32(dev, "mediatek,pre-emphasis",
 				 &instance->pre_emphasis);
+	instance->force_device_mode =
+		device_property_read_bool(dev, "mediatek,force-device-mode");
 	dev_dbg(dev, "bc12:%d, src:%d, vrt:%d, term:%d, intr:%d, disc:%d\n",
 		instance->bc12_en, instance->eye_src,
 		instance->eye_vrt, instance->eye_term,

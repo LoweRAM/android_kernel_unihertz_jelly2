@@ -11,6 +11,7 @@
 			};
 
 			scp@10500000 {
+				/* LK needs to set status = "okay" here */
 				compatible = "mediatek,scp";
 			};
 		};

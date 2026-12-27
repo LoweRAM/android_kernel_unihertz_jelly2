@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /dts-v1/;
 
-#include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include "mt6771.dtsi"
 #include "mt6358.dtsi"
@@ -102,8 +101,17 @@
 	dr_mode = "peripheral";
 	maximum-speed = "high-speed";
 	phys = <&u2port0 PHY_TYPE_USB2>;
+	vusb33-supply = <&mt6358_vusb_reg>;
 	mediatek,u3p-dis-msk = <1>;
 	status = "okay";
+};
+
+&u2port0 {
+	mediatek,force-device-mode;
+};
+
+&u3port0 {
+	status = "disabled";
 };
 
 &uart0 {
