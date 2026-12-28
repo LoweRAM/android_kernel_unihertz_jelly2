@@ -116,11 +116,11 @@
 	status = "okay";
 
 	touchscreen@14 {
-		compatible = "goodix,gt1151";
+		compatible = "goodix,gt1158";
 		reg = <0x14>;
 		interrupts-extended = <&pio 1 IRQ_TYPE_EDGE_FALLING>;
 		irq-gpios = <&pio 1 GPIO_ACTIVE_HIGH>;
-		/* goodix.c drives raw 0->1 (low->high) in goodix_reset_no_int_sync() */
+		/* goodix.c drives logical 0->1 via gpiod_direction_output() in goodix_reset_no_int_sync() */
 		reset-gpios = <&pio 18 GPIO_ACTIVE_HIGH>;
 		AVDD28-supply = <&touch_vdd_reg>;
 		VDDIO-supply = <&mt6358_vio18_reg>;
