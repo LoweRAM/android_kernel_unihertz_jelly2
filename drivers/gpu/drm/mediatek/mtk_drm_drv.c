@@ -632,6 +632,12 @@ static int mtk_drm_bind(struct device *dev)
 			private->mutex_node);
 		return -EPROBE_DEFER;
 	}
+	if (!dev_get_drvdata(&pdev->dev)) {
+		put_device(&pdev->dev);
+		dev_dbg(dev, "Waiting for disp-mutex driver %pOF\n",
+			private->mutex_node);
+		return -EPROBE_DEFER;
+	}
 
 	private->mutex_dev = &pdev->dev;
 	private->mtk_drm_bound = true;
