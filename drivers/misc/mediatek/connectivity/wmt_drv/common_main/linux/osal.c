@@ -120,12 +120,15 @@ INT32 osal_strncmp(const PINT8 dst, const PINT8 src, UINT32 len)
 
 PINT8 osal_strcpy(PINT8 dst, const PINT8 src)
 {
-	return strscpy(dst, src, strlen(src) + 1) >= 0 ? dst : dst;
+	strscpy(dst, src, strlen(src) + 1);
+	return dst;
 }
 
 PINT8 osal_strncpy(PINT8 dst, const PINT8 src, UINT32 len)
 {
-	return len ? (strscpy_pad(dst, src, len) >= 0 ? dst : dst) : dst;
+	if (len)
+		strscpy_pad(dst, src, len);
+	return dst;
 }
 
 PINT8 osal_strcat(PINT8 dst, const PINT8 src)

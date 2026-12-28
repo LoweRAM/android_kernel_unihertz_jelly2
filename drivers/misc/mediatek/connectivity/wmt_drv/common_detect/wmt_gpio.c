@@ -312,6 +312,7 @@ INT32 wmt_gpio_init(struct platform_device *pdev)
 	}
 
 	gpio_ctrl_info.pinctrl_info = devm_pinctrl_get(&pdev->dev);
+	/* NOTE: legacy of_get_named_gpio() removed in Linux 7.3; pinctrl states are used directly */
 	if (gpio_ctrl_info.pinctrl_info) {
 		for (i = 0; i < GPIO_PIN_ID_MAX; i++) {
 			gpio_ctrl_info.gpio_ctrl_state[i].gpio_num = -ENODEV;

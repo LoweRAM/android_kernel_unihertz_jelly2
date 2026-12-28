@@ -221,10 +221,9 @@ static INT32 wmt_fb_notifier_callback(struct notifier_block *self, ULONG event, 
 
 	WMT_DBG_FUNC("wmt_fb_notifier_callback\n");
 
-	/* If we aren't interested in this event, skip it immediately ... */
-	return 0; /* FB_EVENT_BLANK removed in mainline */
-	if (0)
-		return 0;
+	/* FB_EVENT_BLANK was removed in mainline Linux; leave early-suspend callback as no-op */
+	(void)blank;
+	return 0;
 
 	blank = *(INT32 *)evdata->data;
 	WMT_DBG_FUNC("fb_notify(blank=%d)\n", blank);

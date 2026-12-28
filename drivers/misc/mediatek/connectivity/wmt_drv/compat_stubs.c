@@ -11,6 +11,7 @@
 
 #include "mtk_btif_exp.h"
 #include "mtk_wcn_cmb_stub.h"
+#include "wmt_build_in_adapter.h"
 
 /* BTIF transport stubs (used when CONFIG_MTK_BTIF=n) */
 int mtk_wcn_btif_open(char *p_owner, unsigned long *p_id)
@@ -100,21 +101,23 @@ void wmt_export_mtk_wcn_cmb_sdio_disable_eirq(void)
 {
 }
 
-void wmt_export_mtk_wcn_sdio_irq_flag_set(int f)
-{
-}
-
-int wmt_export_platform_bridge_register(void *cb)
+int wmt_export_mtk_wcn_sdio_irq_flag_set(int flag)
 {
 	return 0;
 }
 
-int wmt_export_platform_bridge_unregister(void)
+void wmt_export_platform_bridge_register(struct wmt_platform_bridge *cb)
 {
-	return 0;
 }
 
-/* SDIO PM callback placeholders */
+void wmt_export_platform_bridge_unregister(void)
+{
+}
+
+/*
+ * Required by mtk_wcn_stub_alps.c when MTK_WCN_REMOVE_KERNEL_MODULE is unset
+ * (otherwise declared static inside mtk_wcn_stub_alps.c).
+ */
 void (*mtk_wcn_cmb_sdio_pm_cb)(pm_message_t state, void *data);
 void *mtk_wcn_cmb_sdio_pm_data;
 u32 wifi_irq = 0xffffffff;

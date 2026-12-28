@@ -25,7 +25,6 @@ ccflags-y += \
 	-Wno-unused-variable \
 	-Wno-unused-but-set-variable \
 	-Wno-pointer-sign \
-	-Wno-int-conversion \
 	-Wno-enum-compare \
 	-Wno-format \
 	-I$(WMT_SRC)/../compat \
