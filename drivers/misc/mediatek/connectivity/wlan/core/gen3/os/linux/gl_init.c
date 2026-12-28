@@ -288,6 +288,8 @@ static int mtk_cfg80211_add_key_73(struct wiphy *wiphy, struct wireless_dev *wde
 				   int link_id, u8 key_index, bool pairwise,
 				   const u8 *mac_addr, struct key_params *params)
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_add_key(wiphy, wdev->netdev, key_index, pairwise, mac_addr, params);
 }
 
@@ -296,6 +298,8 @@ static int mtk_cfg80211_get_key_73(struct wiphy *wiphy, struct wireless_dev *wde
 				   const u8 *mac_addr, void *cookie,
 				   void (*callback)(void *cookie, struct key_params *))
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_get_key(wiphy, wdev->netdev, key_index, pairwise, mac_addr, cookie, callback);
 }
 
@@ -303,6 +307,8 @@ static int mtk_cfg80211_del_key_73(struct wiphy *wiphy, struct wireless_dev *wde
 				   int link_id, u8 key_index, bool pairwise,
 				   const u8 *mac_addr)
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_del_key(wiphy, wdev->netdev, key_index, pairwise, mac_addr);
 }
 
@@ -315,6 +321,8 @@ static int mtk_cfg80211_set_default_key_73(struct wiphy *wiphy, struct net_devic
 static int mtk_cfg80211_get_station_73(struct wiphy *wiphy, struct wireless_dev *wdev,
 				       const u8 *mac, struct station_info *sinfo)
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_get_station(wiphy, wdev->netdev, mac, sinfo);
 }
 
@@ -322,18 +330,24 @@ static int mtk_cfg80211_get_station_73(struct wiphy *wiphy, struct wireless_dev 
 static int mtk_cfg80211_change_station_73(struct wiphy *wiphy, struct wireless_dev *wdev,
 					  const u8 *mac, struct station_parameters *params)
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_change_station(wiphy, wdev->netdev, mac, params);
 }
 
 static int mtk_cfg80211_add_station_73(struct wiphy *wiphy, struct wireless_dev *wdev,
 				       const u8 *mac, struct station_parameters *params)
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_add_station(wiphy, wdev->netdev, mac, params);
 }
 
 static int mtk_cfg80211_del_station_73(struct wiphy *wiphy, struct wireless_dev *wdev,
 				       struct station_del_parameters *params)
 {
+	if (!wdev || !wdev->netdev)
+		return -EINVAL;
 	return mtk_cfg80211_del_station(wiphy, wdev->netdev, params);
 }
 
@@ -351,13 +365,13 @@ static int mtk_cfg80211_remain_on_channel_73(struct wiphy *wiphy, struct wireles
 					     struct ieee80211_channel *chan, unsigned int duration,
 					     u64 cookie, const u8 *link_addr)
 {
-	return mtk_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, &cookie);
+	return mtk_cfg80211_remain_on_channel(wiphy, wdev, chan, duration, cookie);
 }
 
 static int mtk_cfg80211_mgmt_tx_73(struct wiphy *wiphy, struct wireless_dev *wdev,
 				   struct cfg80211_mgmt_tx_params *params, u64 cookie)
 {
-	return mtk_cfg80211_mgmt_tx(wiphy, wdev, params, &cookie);
+	return mtk_cfg80211_mgmt_tx(wiphy, wdev, params, cookie);
 }
 
 static struct cfg80211_ops mtk_wlan_ops = {

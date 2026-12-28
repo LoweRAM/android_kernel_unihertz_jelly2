@@ -6586,7 +6586,8 @@ wlanCfgParseAddEntry(IN P_ADAPTER_T prAdapter,
 	if (u4Len >= WLAN_CFG_KEY_LEN_MAX)
 		u4Len = WLAN_CFG_KEY_LEN_MAX - 1;
 
-	kalStrnCpy(aucKey, pucKeyHead, u4Len);
+	kalMemCopy(aucKey, pucKeyHead, u4Len);
+	aucKey[u4Len] = '\0';
 
 	if (pucValueTail) {
 		if (pucValueHead > pucValueTail)
@@ -6598,7 +6599,8 @@ wlanCfgParseAddEntry(IN P_ADAPTER_T prAdapter,
 	if (u4Len >= WLAN_CFG_VALUE_LEN_MAX)
 		u4Len = WLAN_CFG_VALUE_LEN_MAX - 1;
 
-	kalStrnCpy(aucValue, pucValueHead, u4Len);
+	kalMemCopy(aucValue, pucValueHead, u4Len);
+	aucValue[u4Len] = '\0';
 
 	return wlanCfgSet(prAdapter, aucKey, aucValue, 0);
 }
