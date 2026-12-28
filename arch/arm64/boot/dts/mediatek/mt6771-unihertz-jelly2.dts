@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 /dts-v1/;
 
+#include <dt-bindings/gpio/gpio.h>
 #include <dt-bindings/iio/adc/mediatek,mt6370_adc.h>
 #include <dt-bindings/interrupt-controller/irq.h>
 #include <dt-bindings/phy/phy.h>
@@ -50,6 +51,17 @@
 			no-map;
 		};
 	};
+
+	touch_vdd_reg: regulator-touch-vdd {
+		compatible = "regulator-fixed";
+		regulator-name = "touch-vdd";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&pio 158 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <50000>;
+		regulator-boot-on;
+	};
 };
 
 &cpu0 {
@@ -95,6 +107,28 @@
 &gpu {
 	mali-supply = <&mt6358_vgpu_reg>;
 	sram-supply = <&mt6358_vsram_gpu_reg>;
+};
+
+&i2c0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c0_pins>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	touchscreen@14 {
+		compatible = "goodix,gt1151";
+		reg = <0x14>;
+		interrupts-extended = <&pio 1 IRQ_TYPE_EDGE_FALLING>;
+		irq-gpios = <&pio 1 GPIO_ACTIVE_HIGH>;
+		/* goodix.c drives raw 0->1 (low->high) in goodix_reset_no_int_sync() */
+		reset-gpios = <&pio 18 GPIO_ACTIVE_HIGH>;
+		AVDD28-supply = <&touch_vdd_reg>;
+		VDDIO-supply = <&mt6358_vio18_reg>;
+		touchscreen-size-x = <480>;
+		touchscreen-size-y = <854>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&touchscreen_pins>;
+	};
 };
 
 &i2c11 {
@@ -173,10 +207,30 @@
 };
 
 &pio {
+	i2c0_pins: i2c0-pins {
+		pins-i2c {
+			pinmux = <PINMUX_GPIO83__FUNC_SCL0>,
+				 <PINMUX_GPIO82__FUNC_SDA0>;
+		};
+	};
+
 	i2c11_pins: i2c11-pins {
 		pins-i2c {
 			pinmux = <PINMUX_GPIO48__FUNC_SCL5>,
 				 <PINMUX_GPIO49__FUNC_SDA5>;
+		};
+	};
+
+	touchscreen_pins: touchscreen-pins {
+		pins-irq {
+			pinmux = <PINMUX_GPIO1__FUNC_GPIO1>;
+			input-enable;
+			bias-disable;
+		};
+
+		pins-rst {
+			pinmux = <PINMUX_GPIO18__FUNC_GPIO18>;
+			output-high;
 		};
 	};
 };
