@@ -40,8 +40,8 @@
 
 #include "stp_exp.h"
 
-/* Use N_DEVELOPMENT (29) to avoid collision with mainline N_GIGASET_M101 (16). */
-#define N_MTKSTP              N_DEVELOPMENT
+/* Keep 16 to match existing MediaTek userspace launchers (CONFIG_GIGASET is disabled). */
+#define N_MTKSTP              (15 + 1)
 
 #define HCIUARTSETPROTO        _IOW('U', 200, int)
 

@@ -419,6 +419,7 @@ INT32 wmt_gpio_init(struct platform_device *pdev)
 
 		pr_info("wmt_gpio: gpio init done!\n");
 	} else {
+		gpio_ctrl_info.pinctrl_info = NULL;
 		pr_err("wmt_gpio:can't find pinctrl dev!\n");
 		iret = -1;
 	}
@@ -445,7 +446,7 @@ INT32 wmt_gpio_deinit(VOID)
 			}
 		}
 	}
-	if (gpio_ctrl_info.pinctrl_info) {
+	if (!IS_ERR_OR_NULL(gpio_ctrl_info.pinctrl_info)) {
 		devm_pinctrl_put(gpio_ctrl_info.pinctrl_info);
 		gpio_ctrl_info.pinctrl_info = NULL;
 	}
