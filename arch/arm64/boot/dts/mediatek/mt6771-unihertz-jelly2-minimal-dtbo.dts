@@ -17,6 +17,7 @@
 		};
 	};
 
+	/* Manual empty nodes required for LK libfdt compatibility (no /plugin/;) */
 	__symbols__ {};
 	__fixups__ {};
 	__local_fixups__ {};
