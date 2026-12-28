@@ -40,7 +40,8 @@
 
 #include "stp_exp.h"
 
-#define N_MTKSTP              (15 + 1)	/* refer to linux tty.h use N_HCI. */
+/* Keep 16 to match existing MediaTek userspace launchers (CONFIG_GIGASET is disabled). */
+#define N_MTKSTP              (15 + 1)
 
 #define HCIUARTSETPROTO        _IOW('U', 200, int)
 
