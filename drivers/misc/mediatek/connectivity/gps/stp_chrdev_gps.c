@@ -1226,7 +1226,7 @@ static int GPS_init(void)
 	}
 #if WMT_CREATE_NODE_DYNAMIC || REMOVE_MK_NODE
 
-	stpgps2_class = class_create(THIS_MODULE, "stpgps2");
+	stpgps2_class = class_create("stpgps2");
 	if (IS_ERR(stpgps2_class)) {
 		ret = PTR_ERR(stpgps2_class);
 		goto error;

@@ -41,7 +41,7 @@ ifneq ($(MTK_PLATFORM_ID),)
 	ccflags-y += -DCFG_FM_CHIP_ID=0x$(MTK_PLATFORM_ID)
 endif
 
-obj-m += $(MODULE_NAME).o
+obj-$(CONFIG_MTK_FMRADIO) += $(MODULE_NAME).o
 
 $(MODULE_NAME)-objs := \
 	core/fm_module.o \

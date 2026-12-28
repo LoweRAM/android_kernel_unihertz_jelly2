@@ -257,7 +257,7 @@ struct fm_timer {
 	void *priv;		/* platform detail impliment */
 
 	signed int flag;		/* timer active/inactive */
-	void (*timeout_func)(unsigned long data);	/* timeout function */
+	void (*timeout_func)(struct timer_list *t);	/* timeout function */
 	unsigned long data;	/* timeout function's parameter */
 	signed long timeout_ms;	/* timeout tick */
 	/* Tx parameters */
@@ -267,7 +267,7 @@ struct fm_timer {
 	unsigned char tx_desense_en;
 
 	/* timer methods */
-	signed int (*init)(struct fm_timer *thiz, void (*timeout) (unsigned long data),
+	signed int (*init)(struct fm_timer *thiz, void (*timeout)(struct timer_list *t),
 		unsigned long data, signed long time, signed int flag);
 	signed int (*start)(struct fm_timer *thiz);
 	signed int (*update)(struct fm_timer *thiz);

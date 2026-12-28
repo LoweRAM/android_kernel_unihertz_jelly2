@@ -392,7 +392,7 @@ signed int fm_spin_lock_put(struct fm_lock *thiz)
  * fm timer
  *
  */
-static signed int fm_timer_init(struct fm_timer *thiz, void (*timeout) (unsigned long data),
+static signed int fm_timer_init(struct fm_timer *thiz, void (*timeout)(struct timer_list *t),
 			    unsigned long data, signed long time, signed int flag)
 {
 	struct timer_list *timerlist = (struct timer_list *)thiz->priv;
@@ -403,8 +403,8 @@ static signed int fm_timer_init(struct fm_timer *thiz, void (*timeout) (unsigned
 	thiz->data = data;
 	thiz->timeout_ms = time;
 
+	timer_setup(timerlist, thiz->timeout_func, 0);
 	timerlist->expires = jiffies + (thiz->timeout_ms) / (1000 / HZ);
-	timerlist->function = (void (*)(struct timer_list *))thiz->timeout_func;
 
 	return 0;
 }

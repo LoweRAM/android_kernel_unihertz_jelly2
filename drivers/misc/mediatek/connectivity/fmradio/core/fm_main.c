@@ -95,7 +95,7 @@ static unsigned short fm_cur_freq_get(void);
 static signed int fm_cur_freq_set(unsigned short new_freq);
 static enum fm_op_state fm_op_state_get(struct fm *fmp);
 static enum fm_op_state fm_op_state_set(struct fm *fmp, enum fm_op_state sta);
-static void fm_timer_func(unsigned long data);
+static void fm_timer_func(struct timer_list *t);
 static void fm_enable_rds_BlerCheck(struct fm *fm);
 static void fm_disable_rds_BlerCheck(void);
 static void fm_rds_reset_work_func(unsigned long data);
@@ -1872,7 +1872,7 @@ signed int fm_rdstx_enable(struct fm *fm, signed int enable)
 	return 0;
 }
 
-static void fm_timer_func(unsigned long data)
+static void fm_timer_func(struct timer_list *t)
 {
 	struct fm *fm = g_fm_struct;
 
@@ -1894,7 +1894,7 @@ out:
 }
 
 #if (FM_INVALID_CHAN_NOISE_REDUCING)
-static void fm_cqi_check_timer_func(unsigned long data)
+static void fm_cqi_check_timer_func(struct timer_list *t)
 {
 	struct fm *fm = g_fm_struct;
 
