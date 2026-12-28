@@ -49,4 +49,9 @@ config MTK_WMT_CHRDEV_WIFI
 	tristate "MediaTek Wi-Fi WMT character driver (wmt_chrdev_wifi.ko)"
 	default m
 
+config MTK_WLAN_GEN3
+	tristate "MediaTek MT6631/CONSYS_6771 Wi-Fi driver (wlan_drv_gen3.ko)"
+	depends on CFG80211
+	default m
+
 endif # MTK_COMBO
