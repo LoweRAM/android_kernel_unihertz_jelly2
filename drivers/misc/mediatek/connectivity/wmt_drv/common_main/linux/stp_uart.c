@@ -40,7 +40,8 @@
 
 #include "stp_exp.h"
 
-#define N_MTKSTP              (15 + 1)	/* refer to linux tty.h use N_HCI. */
+/* Use N_DEVELOPMENT (29) to avoid collision with mainline N_GIGASET_M101 (16). */
+#define N_MTKSTP              N_DEVELOPMENT
 
 #define HCIUARTSETPROTO        _IOW('U', 200, int)
 

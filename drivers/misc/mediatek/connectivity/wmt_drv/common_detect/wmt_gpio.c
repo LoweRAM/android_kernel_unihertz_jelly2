@@ -313,23 +313,19 @@ INT32 wmt_gpio_init(struct platform_device *pdev)
 
 	gpio_ctrl_info.pinctrl_info = devm_pinctrl_get(&pdev->dev);
 	/* NOTE: legacy of_get_named_gpio() removed in Linux 7.3; pinctrl states are used directly */
-	if (gpio_ctrl_info.pinctrl_info) {
+	if (!IS_ERR_OR_NULL(gpio_ctrl_info.pinctrl_info)) {
 		for (i = 0; i < GPIO_PIN_ID_MAX; i++) {
-			gpio_ctrl_info.gpio_ctrl_state[i].gpio_num = -ENODEV;
-			if (gpio_ctrl_info.gpio_ctrl_state[i].gpio_num < 0)
-				gpio_ctrl_info.gpio_ctrl_state[i].gpio_num = DEFAULT_PIN_ID;
-			if (gpio_ctrl_info.gpio_ctrl_state[i].gpio_num != DEFAULT_PIN_ID) {
-				for (j = 0; j < GPIO_STATE_MAX; j++) {
-					if (strlen(gpio_state_name[i][j]) != 0) {
-						gpio_ctrl_info.gpio_ctrl_state[i].gpio_state[j] =
-							pinctrl_lookup_state(gpio_ctrl_info.pinctrl_info,
-									gpio_state_name[i][j]);
-					} else
-						gpio_ctrl_info.gpio_ctrl_state[i].gpio_state[j] = NULL;
-				}
-			} else {
-				for (j = 0; j < GPIO_STATE_MAX; j++)
+			gpio_ctrl_info.gpio_ctrl_state[i].gpio_num = DEFAULT_PIN_ID;
+			for (j = 0; j < GPIO_STATE_MAX; j++) {
+				if (strlen(gpio_state_name[i][j]) != 0) {
+					struct pinctrl_state *st =
+						pinctrl_lookup_state(gpio_ctrl_info.pinctrl_info,
+								     gpio_state_name[i][j]);
+					gpio_ctrl_info.gpio_ctrl_state[i].gpio_state[j] =
+						IS_ERR(st) ? NULL : st;
+				} else {
 					gpio_ctrl_info.gpio_ctrl_state[i].gpio_state[j] = NULL;
+				}
 			}
 		}
 
