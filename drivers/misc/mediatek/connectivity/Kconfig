@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: GPL-2.0-only
+menuconfig MTK_COMBO
+	tristate "MediaTek MT6771 Connectivity Combo Driver (WMT)"
+	depends on ARCH_MEDIATEK || COMPILE_TEST
+	help
+	  Say Y or M here to build the open-source MediaTek MT6771
+	  connectivity combo driver stack (wmt_drv.ko and consumer drivers).
+
+if MTK_COMBO
+
+config MTK_COMBO_CHIP
+	string "MediaTek connectivity chip"
+	default "CONSYS_6771"
+
+config MTK_PLATFORM
+	string "MediaTek platform name"
+	default "mt6771"
+
+config MTK_CONNSYS_DEDICATED_LOG_PATH
+	bool "Dedicated firmware log path"
+	default n
+
+config MTK_CONN_LTE_IDC_SUPPORT
+	bool "LTE IDC support"
+	default n
+
+config MTK_BTIF
+	tristate "MediaTek BTIF transport"
+	default n
+
+endif # MTK_COMBO
