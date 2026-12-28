@@ -52,6 +52,28 @@
 		};
 	};
 
+	lcd_vdd1_reg: regulator-lcd-vdd1 {
+		compatible = "regulator-fixed";
+		regulator-name = "lcd-vdd1";
+		regulator-min-microvolt = <1800000>;
+		regulator-max-microvolt = <1800000>;
+		gpio = <&pio 177 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <10000>;
+		regulator-boot-on;
+	};
+
+	lcd_vdd2_reg: regulator-lcd-vdd2 {
+		compatible = "regulator-fixed";
+		regulator-name = "lcd-vdd2";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&pio 175 GPIO_ACTIVE_HIGH>;
+		enable-active-high;
+		startup-delay-us = <20000>;
+		regulator-boot-on;
+	};
+
 	touch_vdd_reg: regulator-touch-vdd {
 		compatible = "regulator-fixed";
 		regulator-name = "touch-vdd";
@@ -104,6 +126,33 @@
 	sram-supply = <&mt6358_vsram_proc11_reg>;
 };
 
+&dsi0 {
+	status = "okay";
+	#address-cells = <1>;
+	#size-cells = <0>;
+
+	panel@0 {
+		compatible = "unihertz,jelly2-st7701s";
+		reg = <0>;
+		vdd1-supply = <&lcd_vdd1_reg>;
+		vdd2-supply = <&lcd_vdd2_reg>;
+		reset-gpios = <&pio 45 GPIO_ACTIVE_LOW>;
+		backlight = <&backlight>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&panel_pins>;
+
+		port {
+			panel_in: endpoint {
+				remote-endpoint = <&dsi_out>;
+			};
+		};
+	};
+};
+
+&dsi_out {
+	remote-endpoint = <&panel_in>;
+};
+
 &gpu {
 	mali-supply = <&mt6358_vgpu_reg>;
 	sram-supply = <&mt6358_vsram_gpu_reg>;
@@ -148,6 +197,13 @@
 		mt6370_adc: adc {
 			compatible = "mediatek,mt6370-adc";
 			#io-channel-cells = <1>;
+		};
+
+		backlight: backlight {
+			compatible = "mediatek,mt6370-backlight";
+			mediatek,bled-channel-use = /bits/ 8 <0x08>;
+			default-brightness = <1024>;
+			max-brightness = <2048>;
 		};
 
 		charger {
@@ -218,6 +274,13 @@
 		pins-i2c {
 			pinmux = <PINMUX_GPIO48__FUNC_SCL5>,
 				 <PINMUX_GPIO49__FUNC_SDA5>;
+		};
+	};
+
+	panel_pins: panel-pins {
+		pins-rst {
+			pinmux = <PINMUX_GPIO45__FUNC_GPIO45>;
+			output-high;
 		};
 	};
 
