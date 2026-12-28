@@ -28,4 +28,25 @@ config MTK_BTIF
 	tristate "MediaTek BTIF transport"
 	default n
 
+config MTK_BT_SUPPORT
+	tristate "MediaTek legacy STP Bluetooth character driver (bt_drv.ko)"
+	default m
+
+config MTK_GPS_SUPPORT
+	tristate "MediaTek STP GPS character driver (gps_drv.ko)"
+	default m
+
+config MTK_FMRADIO
+	tristate "MediaTek MT6631 FM radio driver (fmradio_drv.ko)"
+	default m
+
+config MTK_FM_CHIP
+	string "MediaTek FM radio chip"
+	depends on MTK_FMRADIO
+	default "MT6631_FM"
+
+config MTK_WMT_CHRDEV_WIFI
+	tristate "MediaTek Wi-Fi WMT character driver (wmt_chrdev_wifi.ko)"
+	default m
+
 endif # MTK_COMBO
