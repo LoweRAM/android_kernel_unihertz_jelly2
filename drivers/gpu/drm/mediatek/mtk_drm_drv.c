@@ -2310,6 +2310,12 @@ static int mtk_drm_kms_init(struct drm_device *drm)
 		of_node_put(private->mutex_node);
 		return -EPROBE_DEFER;
 	}
+	if (!dev_get_drvdata(&pdev->dev)) {
+		put_device(&pdev->dev);
+		dev_dbg(drm->dev, "Waiting for disp-mutex driver %s\n",
+			private->mutex_node->full_name);
+		return -EPROBE_DEFER;
+	}
 
 	private->mutex_dev = &pdev->dev;
 
