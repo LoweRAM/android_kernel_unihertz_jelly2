@@ -122,3 +122,8 @@ void wmt_export_platform_bridge_unregister(void)
 void (*mtk_wcn_cmb_sdio_pm_cb)(pm_message_t state, void *data);
 void *mtk_wcn_cmb_sdio_pm_data;
 u32 wifi_irq = 0xffffffff;
+
+void connectivity_export_tracing_record_cmdline(struct task_struct *tsk)
+{
+}
+EXPORT_SYMBOL(connectivity_export_tracing_record_cmdline);

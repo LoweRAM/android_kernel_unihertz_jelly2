@@ -95,7 +95,8 @@
 			#phy-cells = <0>;
 		};
 
-		ufshci: ufs@11270000 {
+		/* Named ufshci@ to match LK's androidboot.boot_devices */
+		ufshci: ufshci@11270000 {
 			compatible = "mediatek,mt8183-ufshci";
 			reg = <0 0x11270000 0 0x2300>;
 			interrupts = <GIC_SPI 80 IRQ_TYPE_LEVEL_LOW>;
