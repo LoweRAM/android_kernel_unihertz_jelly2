@@ -106,6 +106,7 @@
 			freq-table-hz = <0 0>;
 			lanes-per-direction = <1>;
 			mediatek,ufs-disable-ah8;
+			mediatek,ufs-disable-rpm-autosuspend;
 			vcc-supply = <&mt6358_vemc_reg>;
 			status = "okay";
 		};

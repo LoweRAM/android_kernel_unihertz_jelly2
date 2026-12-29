@@ -723,6 +723,9 @@ static void ufs_mtk_init_host_caps(struct ufs_hba *hba)
 	if (of_property_read_bool(np, "mediatek,ufs-disable-ah8"))
 		host->caps |= UFS_MTK_CAP_DISABLE_AH8;
 
+	if (of_property_read_bool(np, "mediatek,ufs-disable-rpm-autosuspend"))
+		host->caps |= UFS_MTK_CAP_DISABLE_RPM_AUTOSUSPEND;
+
 	if (of_property_read_bool(np, "mediatek,ufs-broken-vcc"))
 		host->caps |= UFS_MTK_CAP_BROKEN_VCC;
 
@@ -1275,8 +1278,9 @@ static int ufs_mtk_init(struct ufs_hba *hba)
 	if (host->mphy_reset)
 		ufs_mtk_mphy_ctrl(UFS_MPHY_BACKUP, res);
 
-	/* Enable runtime autosuspend */
-	hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
+	/* Enable runtime autosuspend unless explicitly disabled via DT */
+	if (!(host->caps & UFS_MTK_CAP_DISABLE_RPM_AUTOSUSPEND))
+		hba->caps |= UFSHCD_CAP_RPM_AUTOSUSPEND;
 
 	/* Enable clock-gating */
 	hba->caps |= UFSHCD_CAP_CLK_GATING;
