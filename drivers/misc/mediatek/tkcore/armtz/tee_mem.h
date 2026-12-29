@@ -28,6 +28,9 @@ void tee_shm_pool_destroy(struct device *dev, struct shm_pool *pool);
 void *tee_shm_pool_p2v(struct device *dev, struct shm_pool *pool,
 	unsigned long paddr);
 
+void *tee_shm_pool_p2v_range(struct device *dev, struct shm_pool *pool,
+	unsigned long paddr, size_t size);
+
 unsigned long tee_shm_pool_v2p(struct device *dev, struct shm_pool *pool,
 	void *vaddr);
 

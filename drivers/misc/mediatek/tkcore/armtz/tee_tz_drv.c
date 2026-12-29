@@ -19,6 +19,8 @@
 #include <linux/io.h>
 #include <linux/sched.h>
 #include <linux/jiffies.h>
+#include <linux/overflow.h>
+#include <linux/rpmb.h>
 #include <linux/slab.h>
 #include <linux/version.h>
 #include <linux/init.h>
@@ -225,8 +227,6 @@ static int check_rpmb_request(struct teesmc32_arg *arg32)
 	return 0;
 }
 
-#ifdef IN_KERNEL_RPMB_SUPPORT
-
 /*
  * Need to be in consistency with
  * struct rpmb_req {...} defined in
@@ -238,6 +238,8 @@ struct tee_rpmb_cmd {
 	uint32_t req_nr;
 	uint32_t resp_nr;
 };
+
+#ifdef IN_KERNEL_RPMB_SUPPORT
 
 static int rpmb_exec(void *req)
 {
@@ -346,16 +348,6 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 
 #elif IS_ENABLED(CONFIG_RPMB)
 
-#include <linux/overflow.h>
-#include <linux/rpmb.h>
-
-struct tee_rpmb_cmd {
-	uint16_t cmd;
-	uint16_t dev_id;
-	uint32_t req_nr;
-	uint32_t resp_nr;
-};
-
 static int tkcore_rpmb_match(struct device *dev, const void *data)
 {
 	struct rpmb_dev *rdev = to_rpmb_dev(dev);
@@ -386,12 +378,14 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 		return;
 	}
 
-	rpmb_req = tee_shm_pool_p2v(ptee->tee->dev, ptee->shm_pool,
-				    params[0].u.memref.buf_ptr);
-	resp = tee_shm_pool_p2v(ptee->tee->dev, ptee->shm_pool,
-				params[1].u.memref.buf_ptr);
+	rpmb_req = tee_shm_pool_p2v_range(ptee->tee->dev, ptee->shm_pool,
+					  params[0].u.memref.buf_ptr,
+					  params[0].u.memref.size);
+	resp = tee_shm_pool_p2v_range(ptee->tee->dev, ptee->shm_pool,
+				      params[1].u.memref.buf_ptr,
+				      params[1].u.memref.size);
 	if (!rpmb_req || !resp) {
-		arg32->ret = TEEC_ERROR_GENERIC;
+		arg32->ret = TEEC_ERROR_BAD_PARAMETERS;
 		return;
 	}
 
@@ -410,10 +404,15 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 			goto out_put;
 		}
 		memset(info, 0, sizeof(*info));
-		if (rdev->descr.dev_id && rdev->descr.dev_id_len)
+		if (rdev->descr.dev_id && rdev->descr.dev_id_len) {
+			if (rdev->descr.dev_id_len > sizeof(info->cid))
+				pr_warn_once("tkcoredrv: RPMB dev_id (%zu bytes) truncated to %zu-byte cid\n",
+					     rdev->descr.dev_id_len,
+					     sizeof(info->cid));
 			memcpy(info->cid, rdev->descr.dev_id,
 			       min_t(size_t, rdev->descr.dev_id_len,
 				     sizeof(info->cid)));
+		}
 		info->rpmb_size_mult = (u8)min_t(u16, rdev->descr.capacity, 0xff);
 		info->rel_wr_sec_c = (u8)min_t(u16, rdev->descr.reliable_wr_count, 0xff);
 		info->ret_code = 0;
@@ -421,8 +420,11 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 		goto out_put;
 	}
 
-	if (check_mul_overflow((size_t)rpmb_req->req_nr, 512UL, &req_size) ||
-	    check_mul_overflow((size_t)rpmb_req->resp_nr, 512UL, &resp_size) ||
+	if (!rpmb_req->req_nr || !rpmb_req->resp_nr ||
+	    check_mul_overflow((size_t)rpmb_req->req_nr,
+			       sizeof(struct rpmb_frame), &req_size) ||
+	    check_mul_overflow((size_t)rpmb_req->resp_nr,
+			       sizeof(struct rpmb_frame), &resp_size) ||
 	    check_add_overflow(sizeof(*rpmb_req), req_size, &total_req) ||
 	    total_req > params[0].u.memref.size ||
 	    resp_size > params[1].u.memref.size) {
@@ -430,10 +432,10 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 		goto out_put;
 	}
 
-	req_buf = req_size ? kmemdup(((u8 *)rpmb_req) + sizeof(*rpmb_req),
-				     req_size, GFP_KERNEL) : NULL;
-	resp_buf = resp_size ? kzalloc(resp_size, GFP_KERNEL) : NULL;
-	if ((req_size && !req_buf) || (resp_size && !resp_buf)) {
+	req_buf = kmemdup(((u8 *)rpmb_req) + sizeof(*rpmb_req),
+			  req_size, GFP_KERNEL);
+	resp_buf = kzalloc(resp_size, GFP_KERNEL);
+	if (!req_buf || !resp_buf) {
 		kfree(req_buf);
 		kfree(resp_buf);
 		arg32->ret = TEEC_ERROR_OUT_OF_MEMORY;
@@ -445,8 +447,7 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 		pr_err_ratelimited("tkcoredrv: rpmb_route_frames failed: %d\n", ret);
 		arg32->ret = TEEC_ERROR_GENERIC;
 	} else {
-		if (resp_size)
-			memcpy(resp, resp_buf, resp_size);
+		memcpy(resp, resp_buf, resp_size);
 		arg32->ret = TEEC_SUCCESS;
 	}
 
