@@ -133,9 +133,8 @@ static loff_t ashmem_llseek(struct file *file, loff_t offset, int origin)
 		mutex_unlock(&asma->lock);
 		return -EBADF;
 	}
-	ret = vfs_llseek(asma->file, offset, origin);
-	if (ret >= 0)
-		file->f_pos = asma->file->f_pos;
+	ret = generic_file_llseek_size(file, offset, origin, asma->size,
+				       asma->size);
 	mutex_unlock(&asma->lock);
 	return ret;
 }
@@ -173,14 +172,9 @@ static int ashmem_mmap_prepare(struct vm_area_desc *desc)
 	if (!asma->file) {
 		char *name = ASHMEM_NAME_DEF;
 		struct file *vmfile;
-		int len;
 
 		if (asma->name[ASHMEM_NAME_PREFIX_LEN] != '\0')
 			name = asma->name;
-
-		len = strlen(name);
-		if (len > ASHMEM_FULL_NAME_LEN - 1)
-			asma->name[ASHMEM_FULL_NAME_LEN - 1] = '\0';
 
 		vmfile = shmem_file_setup(name, asma->size,
 					  vma_desc_test(desc, VMA_NORESERVE_BIT) ?
@@ -214,6 +208,8 @@ static int ashmem_mmap_prepare(struct vm_area_desc *desc)
 	desc->private_data = shmem_desc.private_data;
 	desc->page_prot = shmem_desc.page_prot;
 	desc->vma_flags = shmem_desc.vma_flags;
+	desc->pgoff = shmem_desc.pgoff;
+	desc->action = shmem_desc.action;
 
 out:
 	mutex_unlock(&asma->lock);
@@ -289,6 +285,10 @@ static long ashmem_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		ret = get_name(asma, (void __user *)arg);
 		break;
 	case ASHMEM_SET_SIZE:
+		if (!arg || arg > MAX_LFS_FILESIZE || arg > LONG_MAX) {
+			ret = -EINVAL;
+			break;
+		}
 		mutex_lock(&asma->lock);
 		if (!asma->file && !asma->size) {
 			asma->size = (size_t)arg;
@@ -299,13 +299,17 @@ static long ashmem_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 		mutex_unlock(&asma->lock);
 		break;
 	case ASHMEM_GET_SIZE:
+		mutex_lock(&asma->lock);
 		ret = asma->size;
+		mutex_unlock(&asma->lock);
 		break;
 	case ASHMEM_SET_PROT_MASK:
 		ret = set_prot_mask(asma, arg);
 		break;
 	case ASHMEM_GET_PROT_MASK:
+		mutex_lock(&asma->lock);
 		ret = asma->prot_mask;
+		mutex_unlock(&asma->lock);
 		break;
 	case ASHMEM_PIN:
 	case ASHMEM_UNPIN:
@@ -317,20 +321,24 @@ static long ashmem_ioctl(struct file *file, unsigned int cmd, unsigned long arg)
 	case ASHMEM_PURGE_ALL_CACHES:
 		ret = 0;
 		break;
-	case ASHMEM_GET_FILE_ID:
+	case ASHMEM_GET_FILE_ID: {
+		unsigned long id;
+
 		mutex_lock(&asma->lock);
 		if (!asma->file) {
+			mutex_unlock(&asma->lock);
 			ret = -EINVAL;
-		} else {
-			unsigned long id = (unsigned long)file_inode(asma->file)->i_ino;
-
-			if (copy_to_user((void __user *)arg, &id, sizeof(id)))
-				ret = -EFAULT;
-			else
-				ret = 0;
+			break;
 		}
+		id = (unsigned long)file_inode(asma->file)->i_ino;
 		mutex_unlock(&asma->lock);
+
+		if (copy_to_user((void __user *)arg, &id, sizeof(id)))
+			ret = -EFAULT;
+		else
+			ret = 0;
 		break;
+	}
 	}
 
 	return ret;
@@ -359,10 +367,13 @@ static long compat_ashmem_ioctl(struct file *file, unsigned int cmd,
 			}
 			id = (compat_ulong_t)file_inode(asma->file)->i_ino;
 			mutex_unlock(&asma->lock);
-			if (copy_to_user((void __user *)arg, &id, sizeof(id)))
+			if (copy_to_user(compat_ptr(arg), &id, sizeof(id)))
 				return -EFAULT;
 			return 0;
 		}
+	case ASHMEM_SET_NAME:
+	case ASHMEM_GET_NAME:
+		return ashmem_ioctl(file, cmd, (unsigned long)compat_ptr(arg));
 	}
 	return ashmem_ioctl(file, cmd, arg);
 }
