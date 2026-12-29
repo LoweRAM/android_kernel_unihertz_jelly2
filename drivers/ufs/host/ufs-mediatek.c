@@ -849,7 +849,7 @@ static int ufs_mtk_setup_clocks(struct ufs_hba *hba, bool on,
 		if (clk_pwr_off) {
 			ufs_mtk_pwr_ctrl(hba, false);
 		} else {
-			dev_warn(hba->dev, "Clock is not turned off, hba->ahit = 0x%x, AHIT = 0x%x\n",
+			dev_warn_once(hba->dev, "Clock is not turned off, hba->ahit = 0x%x, AHIT = 0x%x\n",
 				hba->ahit,
 				ufshcd_readl(hba,
 					REG_AUTO_HIBERNATE_IDLE_TIMER));
