@@ -344,6 +344,118 @@ static void handle_rpmb_cmd(struct tee_tz *ptee,
 	}
 }
 
+#elif IS_ENABLED(CONFIG_RPMB)
+
+#include <linux/overflow.h>
+#include <linux/rpmb.h>
+
+struct tee_rpmb_cmd {
+	uint16_t cmd;
+	uint16_t dev_id;
+	uint32_t req_nr;
+	uint32_t resp_nr;
+};
+
+static int tkcore_rpmb_match(struct device *dev, const void *data)
+{
+	struct rpmb_dev *rdev = to_rpmb_dev(dev);
+
+	(void)data;
+	return rdev->descr.type == RPMB_TYPE_UFS ||
+	       rdev->descr.type == RPMB_TYPE_EMMC;
+}
+
+static void handle_rpmb_cmd(struct tee_tz *ptee,
+			    struct teesmc32_arg *arg32)
+{
+	struct teesmc32_param *params;
+	struct tee_rpmb_cmd *rpmb_req;
+	struct rpmb_dev *rdev;
+	size_t req_size, resp_size, total_req;
+	void *resp;
+	u8 *req_buf, *resp_buf;
+	int ret;
+
+	if (check_rpmb_request(arg32) < 0)
+		return;
+
+	params = TEESMC32_GET_PARAMS(arg32);
+
+	if (params[0].u.memref.size < sizeof(struct tee_rpmb_cmd)) {
+		arg32->ret = TEEC_ERROR_BAD_PARAMETERS;
+		return;
+	}
+
+	rpmb_req = tee_shm_pool_p2v(ptee->tee->dev, ptee->shm_pool,
+				    params[0].u.memref.buf_ptr);
+	resp = tee_shm_pool_p2v(ptee->tee->dev, ptee->shm_pool,
+				params[1].u.memref.buf_ptr);
+	if (!rpmb_req || !resp) {
+		arg32->ret = TEEC_ERROR_GENERIC;
+		return;
+	}
+
+	rdev = rpmb_dev_find_device(NULL, NULL, tkcore_rpmb_match);
+	if (!rdev) {
+		pr_err_ratelimited("tkcoredrv: no RPMB device registered\n");
+		arg32->ret = TEEC_ERROR_ITEM_NOT_FOUND;
+		return;
+	}
+
+	if (rpmb_req->cmd == TEE_RPMB_GET_DEV_INFO) {
+		struct tee_rpmb_dev_info *info = resp;
+
+		if (params[1].u.memref.size < sizeof(*info)) {
+			arg32->ret = TEEC_ERROR_BAD_PARAMETERS;
+			goto out_put;
+		}
+		memset(info, 0, sizeof(*info));
+		if (rdev->descr.dev_id && rdev->descr.dev_id_len)
+			memcpy(info->cid, rdev->descr.dev_id,
+			       min_t(size_t, rdev->descr.dev_id_len,
+				     sizeof(info->cid)));
+		info->rpmb_size_mult = (u8)min_t(u16, rdev->descr.capacity, 0xff);
+		info->rel_wr_sec_c = (u8)min_t(u16, rdev->descr.reliable_wr_count, 0xff);
+		info->ret_code = 0;
+		arg32->ret = TEEC_SUCCESS;
+		goto out_put;
+	}
+
+	if (check_mul_overflow((size_t)rpmb_req->req_nr, 512UL, &req_size) ||
+	    check_mul_overflow((size_t)rpmb_req->resp_nr, 512UL, &resp_size) ||
+	    check_add_overflow(sizeof(*rpmb_req), req_size, &total_req) ||
+	    total_req > params[0].u.memref.size ||
+	    resp_size > params[1].u.memref.size) {
+		arg32->ret = TEEC_ERROR_BAD_PARAMETERS;
+		goto out_put;
+	}
+
+	req_buf = req_size ? kmemdup(((u8 *)rpmb_req) + sizeof(*rpmb_req),
+				     req_size, GFP_KERNEL) : NULL;
+	resp_buf = resp_size ? kzalloc(resp_size, GFP_KERNEL) : NULL;
+	if ((req_size && !req_buf) || (resp_size && !resp_buf)) {
+		kfree(req_buf);
+		kfree(resp_buf);
+		arg32->ret = TEEC_ERROR_OUT_OF_MEMORY;
+		goto out_put;
+	}
+
+	ret = rpmb_route_frames(rdev, req_buf, req_size, resp_buf, resp_size);
+	if (ret) {
+		pr_err_ratelimited("tkcoredrv: rpmb_route_frames failed: %d\n", ret);
+		arg32->ret = TEEC_ERROR_GENERIC;
+	} else {
+		if (resp_size)
+			memcpy(resp, resp_buf, resp_size);
+		arg32->ret = TEEC_SUCCESS;
+	}
+
+	kfree(req_buf);
+	kfree(resp_buf);
+out_put:
+	rpmb_dev_put(rdev);
+}
+
 #else
 
 static void handle_rpmb_cmd(struct tee_tz *ptee,
