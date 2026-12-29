@@ -18,6 +18,7 @@
 #include <linux/miscdevice.h>
 #include <linux/mm.h>
 #include <linux/mman.h>
+#include <linux/module.h>
 #include <linux/mutex.h>
 #include <linux/security.h>
 #include <linux/shmem_fs.h>
@@ -69,20 +70,6 @@ struct ashmem_area {
 	size_t size;
 	unsigned long prot_mask;
 };
-
-static inline unsigned long calc_vm_may_flags(unsigned long prot)
-{
-	return _calc_vm_trans(prot, PROT_READ,  VM_MAYREAD) |
-	       _calc_vm_trans(prot, PROT_WRITE, VM_MAYWRITE) |
-	       _calc_vm_trans(prot, PROT_EXEC,  VM_MAYEXEC);
-}
-
-static inline unsigned long calc_vm_prot_bits_local(unsigned long prot)
-{
-	return _calc_vm_trans(prot, PROT_READ,  VM_READ) |
-	       _calc_vm_trans(prot, PROT_WRITE, VM_WRITE) |
-	       _calc_vm_trans(prot, PROT_EXEC,  VM_EXEC);
-}
 
 static int ashmem_open(struct inode *inode, struct file *file)
 {
@@ -153,9 +140,10 @@ static loff_t ashmem_llseek(struct file *file, loff_t offset, int origin)
 	return ret;
 }
 
-static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
+static int ashmem_mmap_prepare(struct vm_area_desc *desc)
 {
-	struct ashmem_area *asma = file->private_data;
+	struct ashmem_area *asma = desc->file->private_data;
+	struct vm_area_desc shmem_desc;
 	int ret = 0;
 
 	mutex_lock(&asma->lock);
@@ -165,13 +153,22 @@ static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
 		goto out;
 	}
 
-	if (unlikely((vma->vm_flags & ~calc_vm_prot_bits_local(asma->prot_mask)) &
-		     (VM_READ | VM_WRITE | VM_EXEC))) {
+	if (unlikely((vma_desc_test(desc, VMA_READ_BIT) &&
+		      !(asma->prot_mask & PROT_READ)) ||
+		     (vma_desc_test(desc, VMA_WRITE_BIT) &&
+		      !(asma->prot_mask & PROT_WRITE)) ||
+		     (vma_desc_test(desc, VMA_EXEC_BIT) &&
+		      !(asma->prot_mask & PROT_EXEC)))) {
 		ret = -EPERM;
 		goto out;
 	}
-	vm_flags_clear(vma, ~calc_vm_may_flags(asma->prot_mask) &
-		       (VM_MAYREAD | VM_MAYWRITE | VM_MAYEXEC));
+
+	if (!(asma->prot_mask & PROT_READ))
+		vma_desc_clear_flags(desc, VMA_MAYREAD_BIT);
+	if (!(asma->prot_mask & PROT_WRITE))
+		vma_desc_clear_flags(desc, VMA_MAYWRITE_BIT);
+	if (!(asma->prot_mask & PROT_EXEC))
+		vma_desc_clear_flags(desc, VMA_MAYEXEC_BIT);
 
 	if (!asma->file) {
 		char *name = ASHMEM_NAME_DEF;
@@ -186,7 +183,7 @@ static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
 			asma->name[ASHMEM_FULL_NAME_LEN - 1] = '\0';
 
 		vmfile = shmem_file_setup(name, asma->size,
-					  (vma->vm_flags & VM_NORESERVE) ?
+					  vma_desc_test(desc, VMA_NORESERVE_BIT) ?
 					  mk_vma_flags(VMA_NORESERVE_BIT) :
 					  EMPTY_VMA_FLAGS);
 		if (IS_ERR(vmfile)) {
@@ -196,21 +193,27 @@ static int ashmem_mmap(struct file *file, struct vm_area_struct *vma)
 		vmfile->f_mode |= FMODE_LSEEK;
 		asma->file = vmfile;
 	}
-	get_file(asma->file);
 
-	if (vma->vm_flags & VM_SHARED) {
-		ret = shmem_zero_setup(vma);
-		if (ret) {
-			fput(asma->file);
-			goto out;
-		}
-	} else {
-		vma_set_anonymous(vma);
+	get_file(asma->file);
+	shmem_desc = *desc;
+	shmem_desc.file = asma->file;
+	shmem_desc.vm_file = asma->file;
+
+	ret = vfs_mmap_prepare(asma->file, &shmem_desc);
+	if (ret) {
+		fput(asma->file);
+		goto out;
 	}
 
-	vma_set_file(vma, asma->file);
-	/* vma_set_file() took a reference, release ours */
-	fput(asma->file);
+	/*
+	 * mm/vma.c takes ownership of the reference we acquired with
+	 * get_file() above when desc->vm_file != map->file.
+	 */
+	desc->vm_file = asma->file;
+	desc->vm_ops = shmem_desc.vm_ops;
+	desc->private_data = shmem_desc.private_data;
+	desc->page_prot = shmem_desc.page_prot;
+	desc->vma_flags = shmem_desc.vma_flags;
 
 out:
 	mutex_unlock(&asma->lock);
@@ -371,7 +374,7 @@ static const struct file_operations ashmem_fops = {
 	.release = ashmem_release,
 	.read_iter = ashmem_read_iter,
 	.llseek = ashmem_llseek,
-	.mmap = ashmem_mmap,
+	.mmap_prepare = ashmem_mmap_prepare,
 	.unlocked_ioctl = ashmem_ioctl,
 #ifdef CONFIG_COMPAT
 	.compat_ioctl = compat_ashmem_ioctl,
@@ -396,4 +399,13 @@ static int __init ashmem_init(void)
 	pr_info("initialized (shmem-backed)\n");
 	return 0;
 }
-device_initcall(ashmem_init);
+
+static void __exit ashmem_exit(void)
+{
+	misc_deregister(&ashmem_misc);
+}
+
+module_init(ashmem_init);
+module_exit(ashmem_exit);
+MODULE_LICENSE("GPL");
+MODULE_DESCRIPTION("Minimal shmem-backed /dev/ashmem driver");

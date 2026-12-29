@@ -63,7 +63,7 @@ config ANDROID_BINDER_ALLOC_KUNIT_TEST
 	  for testing without interfering with a running system.
 
 config ASHMEM
-	bool "Enable the Anonymous Shared Memory Subsystem"
+	tristate "Enable the Anonymous Shared Memory Subsystem"
 	depends on SHMEM
 	default n
 	help
