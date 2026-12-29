@@ -309,6 +309,37 @@ void *tee_shm_pool_p2v(struct device *dev, struct shm_pool *pool,
 	return p;
 }
 
+void *tee_shm_pool_p2v_range(struct device *dev, struct shm_pool *pool,
+			     unsigned long paddr, size_t size)
+{
+	unsigned long offset;
+	void *p;
+
+	if (WARN_ON(!dev || !pool))
+		return NULL;
+
+	mutex_lock(&pool->lock);
+	if (!is_valid_paddr(pool, paddr)) {
+		mutex_unlock(&pool->lock);
+		pr_err("%s() paddr=0x%p not in the shm pool\n",
+		       __func__, (void *)paddr);
+		return NULL;
+	}
+
+	offset = paddr - pool->paddr;
+	if (size > pool->size - offset) {
+		mutex_unlock(&pool->lock);
+		pr_err("%s() range [0x%lx, +0x%zx) exceeds shm pool\n",
+		       __func__, paddr, size);
+		return NULL;
+	}
+
+	p = (void *)((unsigned long)pool->vaddr + offset);
+	mutex_unlock(&pool->lock);
+
+	return p;
+}
+
 /**
  * \brief Return the physical address
  *
