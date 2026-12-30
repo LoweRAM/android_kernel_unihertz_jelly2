@@ -1944,7 +1944,7 @@ static int _btif_vfifo_init(struct _mtk_btif_dma_ *p_dma)
 
 /*vFIFO memory allocation*/
 	p_vfifo->p_vir_addr = dma_alloc_coherent(dev, p_vfifo->vfifo_size,
-			&p_vfifo->phy_addr, GFP_DMA | GFP_DMA32 | __GFP_ZERO);
+			&p_vfifo->phy_addr, GFP_KERNEL);
 	if (p_vfifo->p_vir_addr == NULL) {
 		BTIF_ERR_FUNC("alloc vFIFO memory for BTIF failed\n");
 		return E_BTIF_FAIL;
@@ -2247,7 +2247,7 @@ static int mtk_btif_rxd_be_blocked_by_timer(void)
 	int counter = 0;
 	unsigned int i;
 	struct btif_timeval now;
-	int time_gap[MAX_BTIF_RXD_TIME_REC];
+	s64 time_gap[MAX_BTIF_RXD_TIME_REC];
 
 	btif_gettimeofday(&now);
 
@@ -2256,25 +2256,20 @@ static int mtk_btif_rxd_be_blocked_by_timer(void)
 				btif_rxd_time_stamp[i].tv_sec,
 				btif_rxd_time_stamp[i].tv_usec);
 		if (now.tv_sec >= btif_rxd_time_stamp[i].tv_sec) {
-			time_gap[i] = now.tv_sec -
-					btif_rxd_time_stamp[i].tv_sec;
-			time_gap[i] *= 1000000; /*second*/
-			if (now.tv_usec >= btif_rxd_time_stamp[i].tv_usec)
-				time_gap[i] += now.tv_usec -
-						btif_rxd_time_stamp[i].tv_usec;
-			else
-				time_gap[i] += 1000000 - now.tv_usec +
-						btif_rxd_time_stamp[i].tv_usec;
+			time_gap[i] = (s64)(now.tv_sec -
+					btif_rxd_time_stamp[i].tv_sec) * 1000000LL;
+			time_gap[i] += now.tv_usec -
+					btif_rxd_time_stamp[i].tv_usec;
 
 			if (time_gap[i] > 1000000)
 				counter++;
-			BTIF_INFO_FUNC("time_gap[%d]=%d,counter:%d\n", i,
+			BTIF_INFO_FUNC("time_gap[%d]=%lld,counter:%d\n", i,
 					time_gap[i], counter);
 		} else {
 			time_gap[i] = 0;
 			BTIF_ERR_FUNC("!!!now[%ld]<time_stamp[%d]:%ld\n",
 					now.tv_sec, i,
-					btif_rxd_time_stamp[i].tv_usec);
+					btif_rxd_time_stamp[i].tv_sec);
 		}
 	}
 	if (counter > (MAX_BTIF_RXD_TIME_REC - 2))
