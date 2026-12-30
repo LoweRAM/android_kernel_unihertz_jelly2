@@ -165,6 +165,21 @@
 				 <&infracfg CLK_INFRA_AP_DMA>;
 			clock-names = "btifc", "apdmac";
 		};
+
+		wifi: wifi@180f0000 {
+			compatible = "mediatek,wifi";
+			reg = <0 0x180f0000 0 0x1100>,	/* WIFI-HIF base */
+			      <0 0x10212180 0 0x006c>,	/* DMA base */
+			      <0 0x10001000 0 0x1000>,	/* INFRACFG_AO_BASE */
+			      <0 0x180e0000 0 0x0070>;	/* CONN remap config base */
+			interrupts = <GIC_SPI 290 IRQ_TYPE_LEVEL_LOW>,	/* WIFI-HIF IRQ */
+				     <GIC_SPI 118 IRQ_TYPE_LEVEL_LOW>;	/* DMA IRQ */
+			clocks = <&infracfg CLK_INFRA_CQ_DMA>;
+			clock-names = "wifi-dma";
+			hardware-values = <0x00000788>,	/* HW code */
+					  <0x000a5800>,	/* FW load addr */
+					  <0x000a5800>;	/* FW start addr */
+		};
 	};
 };
 
