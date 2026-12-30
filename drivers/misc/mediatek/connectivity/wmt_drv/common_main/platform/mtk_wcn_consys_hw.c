@@ -105,6 +105,7 @@ static atomic64_t g_sleep_counter_enable = ATOMIC64_INIT(1);
 static OSAL_UNSLEEPABLE_LOCK g_sleep_counter_spinlock;
 
 static atomic_t g_probe_called = ATOMIC_INIT(0);
+static bool g_wmt_drv_registered;
 
 #ifdef CONFIG_OF
 const struct of_device_id apwmt_of_ids[] = {
@@ -962,6 +963,7 @@ INT32 mtk_wcn_consys_hw_init(VOID)
 	if (iRet)
 		WMT_PLAT_PR_ERR("WMT platform driver registered failed(%d)\n", iRet);
 	else {
+		g_wmt_drv_registered = true;
 		while (atomic_read(&g_probe_called) == 0 && retry < 100) {
 			osal_sleep_ms(50);
 			retry++;
@@ -984,7 +986,10 @@ INT32 mtk_wcn_consys_hw_deinit(VOID)
 	unregister_swsusp_restore_noirq_func(ID_M_CONNSYS);
 #endif
 
-	platform_driver_unregister(&mtk_wmt_dev_drv);
+	if (g_wmt_drv_registered) {
+		platform_driver_unregister(&mtk_wmt_dev_drv);
+		g_wmt_drv_registered = false;
+	}
 
 	if (wmt_consys_ic_ops)
 		wmt_consys_ic_ops = NULL;
