@@ -1081,7 +1081,7 @@ static INT32 consys_emi_coredump_remapping(UINT8 __iomem **addr, UINT32 enable)
 		if (*addr) {
 			WMT_PLAT_PR_INFO("COREDUMP EMI mapping OK virtual(0x%p) physical(0x%x)\n",
 					   *addr, (UINT32) gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET);
-			memset_io(*addr, 0, CONSYS_EMI_MEM_SIZE);
+			memset((void __force *)*addr, 0, CONSYS_EMI_MEM_SIZE);
 		} else {
 			WMT_PLAT_PR_ERR("EMI mapping fail\n");
 			return -1;
