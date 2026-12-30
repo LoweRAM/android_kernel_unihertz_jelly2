@@ -30,6 +30,7 @@
  ********************************************************************************
  */
 #include "precomp.h"
+extern void *mtk_wcn_consys_emi_get_dma_vaddr(void);
 /*******************************************************************************
  *                              C O N S T A N T S
  ********************************************************************************
@@ -985,7 +986,6 @@ wlanImageDividDownload(IN P_ADAPTER_T prAdapter, IN PVOID pvFwImageMapFile)
 #if defined(MT6631)
 /* WIFI using TOP 512KB, but the last 32KB is reserved for BT */
 #define WIFI_EMI_AVAILABLE_MEM_SIZE   (480 * 1024)
-	extern void *mtk_wcn_consys_emi_get_dma_vaddr(void);
 	void *prDmaVaddr;
 
 	if (!gConEmiPhyBase) {
@@ -1011,7 +1011,8 @@ wlanImageDividDownload(IN P_ADAPTER_T prAdapter, IN PVOID pvFwImageMapFile)
 		UINT_32 u4DestAddr = prFwHead->arSection[i].u4DestAddr & 0xfffff;
 		UINT_32 u4Length = prFwHead->arSection[i].u4Length;
 
-		if (u4DestAddr + u4Length > WIFI_EMI_MEM_SIZE) {
+		if (u4Length > WIFI_EMI_AVAILABLE_MEM_SIZE ||
+		    u4DestAddr > WIFI_EMI_AVAILABLE_MEM_SIZE - u4Length) {
 			DBGLOG(INIT, ERROR, "FW section length out of bound! idx %u, dst 0x%08x, len %u\n",
 			       i, u4DestAddr, u4Length);
 			u4Status = WLAN_STATUS_FAILURE;
@@ -1022,9 +1023,14 @@ wlanImageDividDownload(IN P_ADAPTER_T prAdapter, IN PVOID pvFwImageMapFile)
 		       gConEmiPhyBase, prWifiEmiBaseAddr, i, u4DestAddr, u4Length);
 
 		/* TODO, EMI download only if reboot */
-		kalMemCopy(prWifiEmiBaseAddr + u4DestAddr,
-			   (PUINT_8)pvFwImageMapFile + prFwHead->arSection[i].u4Offset,
-			   u4Length);
+		if (prDmaVaddr)
+			kalMemCopy(prWifiEmiBaseAddr + u4DestAddr,
+				   (PUINT_8)pvFwImageMapFile + prFwHead->arSection[i].u4Offset,
+				   u4Length);
+		else
+			memcpy_toio((void __iomem *)(prWifiEmiBaseAddr + u4DestAddr),
+				    (PUINT_8)pvFwImageMapFile + prFwHead->arSection[i].u4Offset,
+				    u4Length);
 	}
 
 	kalSetEmiMpuProtection(gConEmiPhyBase, WIFI_EMI_MEM_SIZE, TRUE);
