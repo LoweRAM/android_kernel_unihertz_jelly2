@@ -1073,10 +1073,11 @@ static INT32 consys_emi_coredump_remapping(UINT8 __iomem **addr, UINT32 enable)
 {
 	if (enable) {
 		if (*addr) {
-			iounmap(*addr);
+			memunmap(*addr);
 			*addr = NULL;
 		}
-		*addr = ioremap(gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET, CONSYS_EMI_MEM_SIZE);
+		*addr = memremap(gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET,
+				 CONSYS_EMI_MEM_SIZE, MEMREMAP_WC);
 		if (*addr) {
 			WMT_PLAT_PR_INFO("COREDUMP EMI mapping OK virtual(0x%p) physical(0x%x)\n",
 					   *addr, (UINT32) gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET);
@@ -1087,7 +1088,7 @@ static INT32 consys_emi_coredump_remapping(UINT8 __iomem **addr, UINT32 enable)
 		}
 	} else {
 		if (*addr) {
-			iounmap(*addr);
+			memunmap(*addr);
 			*addr = NULL;
 		}
 	}

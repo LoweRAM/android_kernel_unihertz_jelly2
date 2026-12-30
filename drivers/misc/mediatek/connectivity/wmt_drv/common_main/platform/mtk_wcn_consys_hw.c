@@ -40,6 +40,8 @@
 #include "mtk_wcn_consys_hw.h"
 #include "wmt_step.h"
 #include "wmt_ic.h"
+#include <linux/dma-mapping.h>
+#include <linux/io.h>
 #include <linux/of_reserved_mem.h>
 #include <linux/pinctrl/consumer.h>
 #include <linux/gpio/consumer.h>
@@ -91,6 +93,9 @@ phys_addr_t gConEmiPhyBase;
 EXPORT_SYMBOL(gConEmiPhyBase);
 unsigned long long gConEmiSize;
 EXPORT_SYMBOL(gConEmiSize);
+static void *g_con_emi_vaddr;
+static dma_addr_t g_con_emi_dma;
+static size_t g_con_emi_alloc_size;
 #endif
 
 UINT32 gps_lna_pin_num = 0xffffffff;
@@ -250,8 +255,20 @@ static INT32 wmt_allocate_connsys_emi(struct platform_device *pdev)
 
 	np = of_parse_phandle(pdev->dev.of_node, "memory-region", 0);
 	if (!np) {
-		WMT_PLAT_PR_INFO("no memory-region, np is NULL\n");
-		return -1;
+		WMT_PLAT_PR_INFO("no memory-region, allocating 2MB-aligned EMI buffer via DMA\n");
+		dma_set_mask_and_coherent(&pdev->dev, DMA_BIT_MASK(34));
+		g_con_emi_alloc_size = SZ_4M;
+		g_con_emi_vaddr = dma_alloc_coherent(&pdev->dev, g_con_emi_alloc_size,
+						     &g_con_emi_dma, GFP_KERNEL | __GFP_ZERO);
+		if (!g_con_emi_vaddr) {
+			WMT_PLAT_PR_ERR("dma_alloc_coherent for CONNSYS EMI failed\n");
+			return -ENOMEM;
+		}
+		gConEmiPhyBase = ALIGN(g_con_emi_dma, SZ_2M);
+		gConEmiSize = SZ_2M;
+		WMT_PLAT_PR_INFO("allocated CONNSYS EMI base=%pa size=%llu (dma=%pad)\n",
+				 &gConEmiPhyBase, gConEmiSize, &g_con_emi_dma);
+		return 0;
 	}
 
 	rmem = of_reserved_mem_lookup(np);
@@ -342,12 +359,25 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
 		return iRet;
 
 	if (gConEmiPhyBase) {
-		pConnsysEmiStart = ioremap(gConEmiPhyBase, gConEmiSize);
-		WMT_PLAT_PR_INFO("Clearing Connsys EMI (virtual(0x%p) physical(0x%pa)) %llu bytes\n",
-				   pConnsysEmiStart, &gConEmiPhyBase, gConEmiSize);
-		memset_io(pConnsysEmiStart, 0, gConEmiSize);
-		iounmap(pConnsysEmiStart);
-		pConnsysEmiStart = NULL;
+#ifdef ALLOCATE_CONNSYS_EMI_FROM_KO
+		if (g_con_emi_vaddr) {
+			size_t off = gConEmiPhyBase - g_con_emi_dma;
+
+			WMT_PLAT_PR_INFO("Clearing Connsys EMI (dma base=%pa) %llu bytes\n",
+					 &gConEmiPhyBase, gConEmiSize);
+			memset((u8 *)g_con_emi_vaddr + off, 0, gConEmiSize);
+		} else
+#endif
+		{
+			pConnsysEmiStart = ioremap(gConEmiPhyBase, gConEmiSize);
+			WMT_PLAT_PR_INFO("Clearing Connsys EMI (virtual(0x%p) physical(0x%pa)) %llu bytes\n",
+					   pConnsysEmiStart, &gConEmiPhyBase, gConEmiSize);
+			if (pConnsysEmiStart) {
+				memset_io(pConnsysEmiStart, 0, gConEmiSize);
+				iounmap(pConnsysEmiStart);
+				pConnsysEmiStart = NULL;
+			}
+		}
 
 		if (wmt_consys_ic_ops->consys_ic_emi_mpu_set_region_protection)
 			wmt_consys_ic_ops->consys_ic_emi_mpu_set_region_protection();
@@ -436,6 +466,18 @@ static void mtk_wmt_remove(struct platform_device *pdev)
 #endif
 	if (wmt_consys_ic_ops->consys_ic_emi_coredump_remapping)
 		wmt_consys_ic_ops->consys_ic_emi_coredump_remapping(&pEmibaseaddr, 0);
+
+#ifdef ALLOCATE_CONNSYS_EMI_FROM_KO
+	if (g_con_emi_vaddr) {
+		dma_free_coherent(&pdev->dev, g_con_emi_alloc_size,
+				  g_con_emi_vaddr, g_con_emi_dma);
+		g_con_emi_vaddr = NULL;
+		g_con_emi_dma = 0;
+		g_con_emi_alloc_size = 0;
+		gConEmiPhyBase = 0;
+		gConEmiSize = 0;
+	}
+#endif
 
 	if (g_pdev)
 		g_pdev = NULL;
