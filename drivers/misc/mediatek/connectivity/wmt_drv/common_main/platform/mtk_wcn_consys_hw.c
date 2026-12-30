@@ -270,6 +270,7 @@ void *mtk_wcn_consys_emi_get_dma_vaddr(void)
 #endif
 	return NULL;
 }
+EXPORT_SYMBOL(mtk_wcn_consys_emi_get_dma_vaddr);
 
 static INT32 wmt_allocate_connsys_emi(struct platform_device *pdev)
 {

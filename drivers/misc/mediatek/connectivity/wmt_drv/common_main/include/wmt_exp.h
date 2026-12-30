@@ -418,6 +418,7 @@ extern ENUM_WMT_ANT_RAM_STATUS mtk_wcn_wmt_ant_ram_ctrl(ENUM_WMT_ANT_RAM_CTRL ct
 #endif
 extern INT32 wmt_lib_set_aif(enum CMB_STUB_AIF_X aif, MTK_WCN_BOOL share);	/* set AUDIO interface options */
 extern VOID wmt_lib_ps_irq_cb(VOID);
+extern void *mtk_wcn_consys_emi_get_dma_vaddr(void);
 
 extern VOID mtk_wcn_wmt_func_ctrl_for_plat(UINT32 on, ENUM_WMTDRV_TYPE_T type);
 
