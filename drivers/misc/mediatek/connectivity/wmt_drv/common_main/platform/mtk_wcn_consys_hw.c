@@ -303,12 +303,15 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
 	struct device_node *pinctl_node = NULL, *pins_node = NULL;
 	UINT8 __iomem *pConnsysEmiStart = NULL;
 
-	if (pdev)
-		g_pdev = pdev;
-	else {
+	if (!pdev) {
 		WMT_PLAT_PR_ERR("pdev is NULL\n");
 		return -1;
 	}
+	if (!wmt_consys_ic_ops) {
+		WMT_PLAT_PR_ERR("wmt_consys_ic_ops is NULL\n");
+		return -ENODEV;
+	}
+	g_pdev = pdev;
 
 	wmt_allocate_connsys_emi(pdev);
 	wmt_thermal_register(pdev);
@@ -417,6 +420,11 @@ static INT32 mtk_wmt_probe(struct platform_device *pdev)
 
 static void mtk_wmt_remove(struct platform_device *pdev)
 {
+	if (!wmt_consys_ic_ops) {
+		WMT_PLAT_PR_ERR("wmt_consys_ic_ops is NULL\n");
+		return;
+	}
+
 	if (wmt_consys_ic_ops->consys_ic_need_store_pdev) {
 		if (wmt_consys_ic_ops->consys_ic_need_store_pdev() == MTK_WCN_BOOL_TRUE)
 			pm_runtime_disable(&pdev->dev);

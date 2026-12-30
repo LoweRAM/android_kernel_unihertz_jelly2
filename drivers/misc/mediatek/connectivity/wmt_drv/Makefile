@@ -8,6 +8,7 @@ ifeq ($(CONFIG_MTK_COMBO_CHIP),)
 endif
 
 MTK_PLATFORM := $(subst ",,$(CONFIG_MTK_PLATFORM))
+COMBO_CHIP := $(subst ",,$(CONFIG_MTK_COMBO_CHIP))
 CONNSYS_PLATFORM := $(if $(TARGET_BOARD_PLATFORM_WMT),$(TARGET_BOARD_PLATFORM_WMT),$(MTK_PLATFORM))
 MODULE_NAME := wmt_drv
 WMT_SRC := $(src)
@@ -52,13 +53,13 @@ ifeq ($(CONFIG_EXTREME_LOW_RAM),y)
 	ccflags-y += -DLOG_STP_DEBUG_DISABLE
 endif
 
-ifneq ($(filter "CONSYS_%",$(CONFIG_MTK_COMBO_CHIP)),)
+ifneq ($(filter CONSYS_%,$(COMBO_CHIP)),)
 	ccflags-y += -DMTK_WCN_SOC_CHIP_SUPPORT
 endif
 
-ifneq ($(filter "CONSYS_6797" "CONSYS_6759" "CONSYS_6758" "CONSYS_6771" "CONSYS_6775",$(CONFIG_MTK_COMBO_CHIP)),)
+ifneq ($(filter CONSYS_6797 CONSYS_6759 CONSYS_6758 CONSYS_6771 CONSYS_6775,$(COMBO_CHIP)),)
 	ccflags-y += -DMTK_WCN_WLAN_GEN3
-else ifneq ($(filter "CONSYS_%",$(CONFIG_MTK_COMBO_CHIP)),)
+else ifneq ($(filter CONSYS_%,$(COMBO_CHIP)),)
 	ccflags-y += -DMTK_WCN_WLAN_GEN2
 endif
 
@@ -83,7 +84,7 @@ $(MODULE_NAME)-objs += \
 	common_detect/drv_init/gps_drv_init.o
 
 # common_main/platform
-ifneq ($(filter "CONSYS_%",$(CONFIG_MTK_COMBO_CHIP)),)
+ifneq ($(filter CONSYS_%,$(COMBO_CHIP)),)
 	$(MODULE_NAME)-objs += common_main/platform/$(CONNSYS_PLATFORM).o
 endif
 

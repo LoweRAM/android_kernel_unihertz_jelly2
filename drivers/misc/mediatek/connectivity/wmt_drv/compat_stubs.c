@@ -127,3 +127,13 @@ void connectivity_export_tracing_record_cmdline(struct task_struct *tsk)
 {
 }
 EXPORT_SYMBOL(connectivity_export_tracing_record_cmdline);
+
+void connectivity_export_upmu_set_reg_value(unsigned int reg,
+					    unsigned int reg_val)
+{
+}
+
+void connectivity_export_pmic_set_register_value(int flagname,
+						 unsigned int val)
+{
+}
