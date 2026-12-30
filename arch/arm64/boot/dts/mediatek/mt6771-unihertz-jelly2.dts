@@ -176,6 +176,9 @@
 				     <GIC_SPI 118 IRQ_TYPE_LEVEL_LOW>;	/* DMA IRQ */
 			clocks = <&infracfg CLK_INFRA_CQ_DMA>;
 			clock-names = "wifi-dma";
+			hardware-values = <0x00000788>,	/* HW code */
+					  <0x000a5800>,	/* FW load addr */
+					  <0x000a5800>;	/* FW start addr */
 		};
 	};
 };
