@@ -1071,13 +1071,19 @@ P_WMT_CONSYS_IC_OPS mtk_wcn_get_consys_ic_ops(VOID)
 
 static INT32 consys_emi_coredump_remapping(UINT8 __iomem **addr, UINT32 enable)
 {
+	void *dma_vaddr = mtk_wcn_consys_emi_get_dma_vaddr();
+
 	if (enable) {
 		if (*addr) {
-			memunmap(*addr);
+			if (!dma_vaddr)
+				memunmap(*addr);
 			*addr = NULL;
 		}
-		*addr = memremap(gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET,
-				 CONSYS_EMI_MEM_SIZE, MEMREMAP_WC);
+		if (dma_vaddr)
+			*addr = (UINT8 __iomem *)((u8 *)dma_vaddr + CONSYS_EMI_COREDUMP_OFFSET);
+		else
+			*addr = memremap(gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET,
+					 CONSYS_EMI_MEM_SIZE, MEMREMAP_WC);
 		if (*addr) {
 			WMT_PLAT_PR_INFO("COREDUMP EMI mapping OK virtual(0x%p) physical(0x%x)\n",
 					   *addr, (UINT32) gConEmiPhyBase + CONSYS_EMI_COREDUMP_OFFSET);
@@ -1088,7 +1094,8 @@ static INT32 consys_emi_coredump_remapping(UINT8 __iomem **addr, UINT32 enable)
 		}
 	} else {
 		if (*addr) {
-			memunmap(*addr);
+			if (!dma_vaddr)
+				memunmap(*addr);
 			*addr = NULL;
 		}
 	}
