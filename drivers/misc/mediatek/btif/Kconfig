@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: GPL-2.0-only
+config MTK_BTIF
+	tristate "MediaTek BTIF (Bluetooth Interface) driver"
+	depends on ARCH_MEDIATEK && OF
+	help
+	  Enables the MediaTek BTIF transport driver used by wmt_drv
+	  (CONSYS_6771) for STP communication between AP and CONSYS
+	  over AP-DMA/BTIF hardware.

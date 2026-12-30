@@ -152,6 +152,19 @@
 			vcn33_bt-supply = <&mt6358_vcn33_reg>;
 			vcn33_wifi-supply = <&mt6358_vcn33_reg>;
 		};
+
+		btif: btif@1100c000 {
+			compatible = "mediatek,btif";
+			reg = <0 0x1100c000 0 0x1000>,	/* btif base */
+			      <0 0x11000a80 0 0x80>,	/* btif tx dma base */
+			      <0 0x11000b00 0 0x80>;	/* btif rx dma base */
+			interrupts = <GIC_SPI 114 IRQ_TYPE_LEVEL_LOW>,	/* btif irq */
+				     <GIC_SPI 139 IRQ_TYPE_LEVEL_LOW>,	/* btif tx dma irq */
+				     <GIC_SPI 140 IRQ_TYPE_LEVEL_LOW>;	/* btif rx dma irq */
+			clocks = <&infracfg CLK_INFRA_BTIF>,
+				 <&infracfg CLK_INFRA_AP_DMA>;
+			clock-names = "btifc", "apdmac";
+		};
 	};
 };
 

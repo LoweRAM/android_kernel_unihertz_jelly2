@@ -14,6 +14,7 @@
 #include "wmt_build_in_adapter.h"
 
 /* BTIF transport stubs (used when CONFIG_MTK_BTIF=n) */
+#if !IS_ENABLED(CONFIG_MTK_BTIF)
 int mtk_wcn_btif_open(char *p_owner, unsigned long *p_id)
 {
 	return -ENODEV;
@@ -77,6 +78,7 @@ bool mtk_wcn_btif_parser_wmt_evt(unsigned long u_id, const char *sub_str,
 {
 	return false;
 }
+#endif
 
 /* Built-in connectivity adapter stubs */
 void connectivity_export_dump_gpio_info(int start, int end)

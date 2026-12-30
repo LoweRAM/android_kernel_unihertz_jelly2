@@ -72,4 +72,5 @@ obj-y				+= amd-sbi/
 obj-$(CONFIG_MISC_RP1)		+= rp1/
 obj-$(CONFIG_INTEL_SSEI)	+= issei/
 obj-$(CONFIG_MTK_COMBO)		+= mediatek/connectivity/
+obj-$(CONFIG_MTK_BTIF)		+= mediatek/btif/
 obj-$(CONFIG_TRUSTKERNEL_TEE_SUPPORT)	+= mediatek/tkcore/
