@@ -64,6 +64,8 @@ static void gab_ext_power_changed(struct power_supply *psy)
 
 static const enum power_supply_property gab_props[] = {
 	POWER_SUPPLY_PROP_STATUS,
+	POWER_SUPPLY_PROP_PRESENT,
+	POWER_SUPPLY_PROP_HEALTH,
 };
 
 /*
@@ -112,6 +114,26 @@ static int gab_get_property(struct power_supply *psy,
 	case POWER_SUPPLY_PROP_STATUS:
 		val->intval = adc_bat->status;
 		return 0;
+	case POWER_SUPPLY_PROP_PRESENT:
+		val->intval = 1;
+		return 0;
+	case POWER_SUPPLY_PROP_HEALTH:
+		val->intval = POWER_SUPPLY_HEALTH_GOOD;
+		return 0;
+	case POWER_SUPPLY_PROP_CAPACITY: {
+		int ocv_uv, ret;
+
+		if (!psy->battery_info)
+			return -ENODATA;
+		ret = gab_read_channel(adc_bat, GAB_VOLTAGE, &ocv_uv);
+		if (ret < 0)
+			return ret;
+		ret = power_supply_batinfo_ocv2cap(psy->battery_info, ocv_uv, 25);
+		if (ret < 0)
+			return ret;
+		val->intval = ret;
+		return 0;
+	}
 	case POWER_SUPPLY_PROP_VOLTAGE_NOW:
 		return gab_read_channel(adc_bat, GAB_VOLTAGE, &val->intval);
 	case POWER_SUPPLY_PROP_CURRENT_NOW:
@@ -188,7 +210,7 @@ static int gab_probe(struct platform_device *pdev)
 	 */
 	properties = devm_kcalloc(&pdev->dev,
 				  ARRAY_SIZE(gab_props) +
-				  ARRAY_SIZE(gab_chan_name),
+				  ARRAY_SIZE(gab_chan_name) + 1,
 				  sizeof(*properties),
 				  GFP_KERNEL);
 	if (!properties)
@@ -224,6 +246,10 @@ static int gab_probe(struct platform_device *pdev)
 	/* none of the channels are supported so let's bail out */
 	if (!any)
 		return dev_err_probe(&pdev->dev, -ENODEV, "Failed to get any ADC channel\n");
+
+	if (adc_bat->channel[GAB_VOLTAGE] &&
+	    of_property_present(pdev->dev.of_node, "monitored-battery"))
+		properties[index++] = POWER_SUPPLY_PROP_CAPACITY;
 
 	/*
 	 * Total number of properties is equal to static properties

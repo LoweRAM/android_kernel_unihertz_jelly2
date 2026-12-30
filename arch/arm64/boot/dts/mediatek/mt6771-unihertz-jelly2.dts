@@ -85,6 +85,31 @@
 		regulator-boot-on;
 	};
 
+	battery_info: battery {
+		compatible = "simple-battery";
+		device-chemistry = "lithium-ion-polymer";
+		energy-full-design-microwatt-hours = <7700000>;
+		charge-full-design-microamp-hours = <2000000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4350000>;
+		ocv-capacity-celsius = <25>;
+		ocv-capacity-table-0 = <4350000 100>, <4250000 95>,
+				       <4180000 90>, <4110000 80>,
+				       <4050000 70>, <3980000 60>,
+				       <3900000 50>, <3840000 40>,
+				       <3800000 30>, <3760000 20>,
+				       <3720000 15>, <3680000 10>,
+				       <3600000 5>, <3400000 0>;
+	};
+
+	battery: adc-battery {
+		compatible = "adc-battery";
+		io-channels = <&mt6370_adc MT6370_CHAN_VBAT>,
+			      <&mt6370_adc MT6370_CHAN_IBAT>;
+		io-channel-names = "voltage", "current";
+		monitored-battery = <&battery_info>;
+	};
+
 	soc {
 		ufsphy: ufs-phy@11fa0000 {
 			compatible = "mediatek,mt8183-ufsphy";
