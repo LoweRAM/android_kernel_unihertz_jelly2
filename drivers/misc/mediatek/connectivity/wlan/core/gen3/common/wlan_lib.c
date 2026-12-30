@@ -985,6 +985,8 @@ wlanImageDividDownload(IN P_ADAPTER_T prAdapter, IN PVOID pvFwImageMapFile)
 #if defined(MT6631)
 /* WIFI using TOP 512KB, but the last 32KB is reserved for BT */
 #define WIFI_EMI_AVAILABLE_MEM_SIZE   (480 * 1024)
+	extern void *mtk_wcn_consys_emi_get_dma_vaddr(void);
+	void *prDmaVaddr;
 
 	if (!gConEmiPhyBase) {
 		DBGLOG(INIT, ERROR, "Consys EMI phy address is invalid\n");
@@ -992,7 +994,17 @@ wlanImageDividDownload(IN P_ADAPTER_T prAdapter, IN PVOID pvFwImageMapFile)
 	}
 
 	kalSetEmiMpuProtection(gConEmiPhyBase, WIFI_EMI_MEM_SIZE, FALSE);
-	prWifiEmiBaseAddr = ioremap_nocache(gConEmiPhyBase, WIFI_EMI_AVAILABLE_MEM_SIZE);
+	prDmaVaddr = mtk_wcn_consys_emi_get_dma_vaddr();
+	if (prDmaVaddr)
+		prWifiEmiBaseAddr = prDmaVaddr;
+	else
+		prWifiEmiBaseAddr = ioremap(gConEmiPhyBase, WIFI_EMI_AVAILABLE_MEM_SIZE);
+
+	if (!prWifiEmiBaseAddr) {
+		DBGLOG(INIT, ERROR, "Failed to map Consys EMI address\n");
+		kalSetEmiMpuProtection(gConEmiPhyBase, WIFI_EMI_MEM_SIZE, TRUE);
+		return WLAN_STATUS_FAILURE;
+	}
 
 	/* IEMI + DEMI */
 	for (i = ENTRY_DIRECTLY_TO_CHIP; i < prFwHead->u4NumOfEntries; i++) {
@@ -1016,7 +1028,8 @@ wlanImageDividDownload(IN P_ADAPTER_T prAdapter, IN PVOID pvFwImageMapFile)
 	}
 
 	kalSetEmiMpuProtection(gConEmiPhyBase, WIFI_EMI_MEM_SIZE, TRUE);
-	iounmap(prWifiEmiBaseAddr);
+	if (!prDmaVaddr)
+		iounmap(prWifiEmiBaseAddr);
 #endif
 	return u4Status;
 }

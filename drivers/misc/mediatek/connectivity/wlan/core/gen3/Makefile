@@ -12,7 +12,8 @@ endif
 # ---------------------------------------------------
 # Compile Options
 # ---------------------------------------------------
-ifneq ($(filter "CONSYS_6797" "CONSYS_6759" "CONSYS_6758" "CONSYS_6775" "CONSYS_6771", $(CONFIG_MTK_COMBO_CHIP)),)
+COMBO_CHIP := $(subst ",,$(CONFIG_MTK_COMBO_CHIP))
+ifneq ($(filter CONSYS_6797 CONSYS_6759 CONSYS_6758 CONSYS_6775 CONSYS_6771, $(COMBO_CHIP)),)
 WLAN_CHIP_ID=MT6631
 else
 WLAN_CHIP_ID=MT6630
@@ -77,7 +78,7 @@ ccflags-y += -I$(srctree)/drivers/misc/mediatek/pmic/include/
 
 ifeq ($(WLAN_CHIP_ID), MT6631)
 # temp disable emi_mpu on these platforms since it is not ready
-ifneq ($(filter "CONSYS_6775" "CONSYS_6771", $(CONFIG_MTK_COMBO_CHIP)),)
+ifneq ($(filter CONSYS_6775 CONSYS_6771, $(COMBO_CHIP)),)
 ccflags-y += -DCFG_ENABLE_EMI_MPU=0
 else
 ccflags-y += -DCFG_ENABLE_EMI_MPU=1
