@@ -133,7 +133,7 @@ void connectivity_export_upmu_set_reg_value(unsigned int reg,
 {
 }
 
-void connectivity_export_pmic_set_register_value(unsigned int flagname,
+void connectivity_export_pmic_set_register_value(int flagname,
 						 unsigned int val)
 {
 }
