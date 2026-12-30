@@ -135,6 +135,23 @@
 			vcc-supply = <&mt6358_vemc_reg>;
 			status = "okay";
 		};
+
+		consys: consys@18070000 {
+			compatible = "mediatek,mt6771-consys";
+			reg = <0 0x18070000 0 0x1000>,	/* CONN_MCU_CONFIG_BASE */
+			      <0 0x10007000 0 0x0100>,	/* TOP_RGU_BASE */
+			      <0 0x10000000 0 0x1000>,	/* TOPCKGEN_BASE */
+			      <0 0x10006000 0 0x1000>;	/* SPM_BASE */
+			interrupts = <GIC_SPI 289 IRQ_TYPE_LEVEL_LOW>,	/* BGF_EINT */
+				     <GIC_SPI 291 IRQ_TYPE_LEVEL_LOW>;	/* WDT_EINT */
+			clocks = <&infracfg CLK_INFRA_PMIC_CONN>;
+			clock-names = "conn";
+			power-domains = <&spm MT8183_POWER_DOMAIN_CONN>;
+			vcn18-supply = <&mt6358_vcn18_reg>;
+			vcn28-supply = <&mt6358_vcn28_reg>;
+			vcn33_bt-supply = <&mt6358_vcn33_reg>;
+			vcn33_wifi-supply = <&mt6358_vcn33_reg>;
+		};
 	};
 };
 
