@@ -343,6 +343,7 @@ extern CONSYS_EMI_ADDR_INFO mtk_wcn_emi_addr_info;
 
 extern UINT64 gConEmiSize;
 extern phys_addr_t gConEmiPhyBase;
+void *mtk_wcn_consys_emi_get_dma_vaddr(void);
 
 #if (LINUX_VERSION_CODE >= KERNEL_VERSION(4, 15, 0))
 extern struct regmap *g_regmap;

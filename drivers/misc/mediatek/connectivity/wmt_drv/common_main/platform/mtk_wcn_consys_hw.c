@@ -262,6 +262,15 @@ static void wmt_free_connsys_emi(struct platform_device *pdev)
 #endif
 }
 
+void *mtk_wcn_consys_emi_get_dma_vaddr(void)
+{
+#ifdef ALLOCATE_CONNSYS_EMI_FROM_KO
+	if (g_con_emi_vaddr && gConEmiPhyBase >= g_con_emi_dma)
+		return (u8 *)g_con_emi_vaddr + (gConEmiPhyBase - g_con_emi_dma);
+#endif
+	return NULL;
+}
+
 static INT32 wmt_allocate_connsys_emi(struct platform_device *pdev)
 {
 #ifdef ALLOCATE_CONNSYS_EMI_FROM_KO
