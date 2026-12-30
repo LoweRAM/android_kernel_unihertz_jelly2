@@ -424,6 +424,46 @@ PVOID kalFirmwareImageMapping(IN P_GLUE_INFO_T prGlueInfo, OUT PPVOID ppvMapFile
 	ASSERT(ppvMapFileBuf);
 	ASSERT(pu4FileLength);
 
+#if defined(MT6631)
+	{
+		const struct firmware *fw = NULL;
+		UINT_16 u2ChipID = nicGetChipID(prGlueInfo->prAdapter);
+		char aucFwName[64];
+		int ret;
+
+		switch (u2ChipID) {
+		case 0x6758:
+		case 0x6771:
+		case 0x6775:
+			u2ChipID = 0x6759;
+			break;
+		default:
+			break;
+		}
+		snprintf(aucFwName, sizeof(aucFwName), "%s_%x", CFG_FW_FILENAME, u2ChipID);
+		ret = request_firmware(&fw, aucFwName, prGlueInfo->rHifInfo.Dev);
+		if (!ret && fw && fw->size > 0) {
+			PVOID prFwBuffer = vmalloc(ALIGN_4(fw->size));
+
+			if (prFwBuffer) {
+				memcpy(prFwBuffer, fw->data, fw->size);
+				*pu4FileLength = fw->size;
+				*ppvMapFileBuf = prFwBuffer;
+				DBGLOG(INIT, INFO, "Loaded FW %s via request_firmware (%zu bytes)\n",
+				       aucFwName, fw->size);
+				release_firmware(fw);
+				return prFwBuffer;
+			}
+			release_firmware(fw);
+			return NULL;
+		}
+		DBGLOG(INIT, WARN, "request_firmware(%s) failed (%d), falling back to filp_open\n",
+		       aucFwName, ret);
+		if (fw)
+			release_firmware(fw);
+	}
+#endif
+
 	do {
 		UINT_32 u4FwSize = 0;
 		PVOID prFwBuffer = NULL;
