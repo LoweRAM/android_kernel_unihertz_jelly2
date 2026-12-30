@@ -59,10 +59,6 @@
 	};
 };
 
-&cci {
-	proc-supply = <&mt6358_vproc12_reg>;
-};
-
 &cpu0 {
 	proc-supply = <&mt6358_vproc12_reg>;
 	sram-supply = <&mt6358_vsram_proc12_reg>;
