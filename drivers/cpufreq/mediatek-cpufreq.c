@@ -23,6 +23,7 @@ struct mtk_cpufreq_platform_data {
 	int sram_min_volt;
 	int sram_max_volt;
 	bool ccifreq_supported;
+	bool clamp_vproc_to_boot;
 };
 
 /*
@@ -239,11 +240,12 @@ static int mtk_cpufreq_set_target(struct cpufreq_policy *policy,
 	dev_pm_opp_put(opp);
 
 	/*
-	 * If MediaTek cci is supported but is not ready, we will use the value
-	 * of max(target cpu voltage, booting voltage) to prevent high freqeuncy
-	 * low voltage crash.
+	 * If MediaTek cci is supported but is not ready (or clamp_vproc_to_boot
+	 * is set), clamp vproc to at least the booting voltage to prevent
+	 * browning out CCI while still scaling up for higher OPPs.
 	 */
-	if (info->soc_data->ccifreq_supported && !is_ccifreq_ready(info))
+	if ((info->soc_data->ccifreq_supported && !is_ccifreq_ready(info)) ||
+	    info->soc_data->clamp_vproc_to_boot)
 		vproc = max(vproc, info->vproc_on_boot);
 
 	/*
@@ -476,7 +478,8 @@ static int mtk_cpu_dvfs_info_init(struct mtk_cpu_dvfs_info *info, int cpu)
 		goto out_disable_mux_clock;
 	}
 
-	if (info->soc_data->ccifreq_supported) {
+	if (info->soc_data->ccifreq_supported ||
+	    info->soc_data->clamp_vproc_to_boot) {
 		info->vproc_on_boot = regulator_get_voltage(info->proc_reg);
 		if (info->vproc_on_boot < 0) {
 			ret = dev_err_probe(info->cpu_dev, info->vproc_on_boot,
@@ -716,6 +719,16 @@ static const struct mtk_cpufreq_platform_data mt7988_platform_data = {
 	.ccifreq_supported = true,
 };
 
+static const struct mtk_cpufreq_platform_data mt6771_platform_data = {
+	.min_volt_shift = 100000,
+	.max_volt_shift = 200000,
+	.proc_max_volt = 1150000,
+	.sram_min_volt = 0,
+	.sram_max_volt = 1150000,
+	.ccifreq_supported = false,
+	.clamp_vproc_to_boot = true,
+};
+
 static const struct mtk_cpufreq_platform_data mt8183_platform_data = {
 	.min_volt_shift = 100000,
 	.max_volt_shift = 200000,
@@ -747,6 +760,7 @@ static const struct mtk_cpufreq_platform_data mt8516_platform_data = {
 static const struct of_device_id mtk_cpufreq_machines[] __initconst __maybe_unused = {
 	{ .compatible = "mediatek,mt2701", .data = &mt2701_platform_data },
 	{ .compatible = "mediatek,mt2712", .data = &mt2701_platform_data },
+	{ .compatible = "mediatek,mt6771", .data = &mt6771_platform_data },
 	{ .compatible = "mediatek,mt7622", .data = &mt7622_platform_data },
 	{ .compatible = "mediatek,mt7623", .data = &mt7623_platform_data },
 	{ .compatible = "mediatek,mt7988a", .data = &mt7988_platform_data },
