@@ -187,6 +187,9 @@
 		mediatek,platform = <&afe>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&aud_pins_default>;
+		interrupt-parent = <&pmic>;
+		interrupts = <134 IRQ_TYPE_LEVEL_HIGH>; /* MT6358_IRQ_ACCDET_EINT0 */
+		interrupt-names = "accdet-eint0";
 		status = "okay";
 	};
 };
