@@ -216,13 +216,15 @@ static int mt6771_set_mixer_enum(struct snd_soc_card *card, const char *name,
 	return ret;
 }
 
+static struct snd_soc_card mt6771_mt6358_card;
+
 static void mt6771_jack_poll_work_fn(struct work_struct *work)
 {
 	struct regmap *regmap = mt6771_priv.pmic_regmap;
 	unsigned int state = 0;
 	bool plugged;
 
-	if (!regmap || !mt6771_priv.jack_ready)
+	if (!regmap || !READ_ONCE(mt6771_priv.jack_ready))
 		return;
 
 	if (regmap_read(regmap, MT6358_ACCDET_EINT0_STATE, &state) == 0) {
@@ -233,12 +235,25 @@ static void mt6771_jack_poll_work_fn(struct work_struct *work)
 			snd_soc_jack_report(&mt6771_priv.hp_jack,
 					    plugged ? SND_JACK_HEADPHONE : 0,
 					    SND_JACK_HEADPHONE);
-			pr_info("mt6771-mt6358: headphone jack %s (state=0x%x)\n",
-				plugged ? "inserted" : "removed", state);
+			dev_info(mt6771_mt6358_card.dev,
+				 "headphone jack %s (state=0x%x)\n",
+				 plugged ? "inserted" : "removed", state);
 		}
 	}
 
-	schedule_delayed_work(&mt6771_priv.jack_work, msecs_to_jiffies(250));
+	if (READ_ONCE(mt6771_priv.jack_ready))
+		schedule_delayed_work(&mt6771_priv.jack_work,
+				      msecs_to_jiffies(250));
+}
+
+static void mt6771_mt6358_teardown_jack(void)
+{
+	WRITE_ONCE(mt6771_priv.jack_ready, false);
+	cancel_delayed_work_sync(&mt6771_priv.jack_work);
+	if (mt6771_priv.pmic_regmap)
+		regmap_update_bits(mt6771_priv.pmic_regmap,
+				   MT6358_ACCDET_CTRL,
+				   MT6358_ACCDET_EINT0_EN_B2, 0);
 }
 
 static void mt6771_mt6358_init_jack(struct snd_soc_card *card)
@@ -321,16 +336,20 @@ static void mt6771_mt6358_init_jack(struct snd_soc_card *card)
 			   MT6358_ACCDET_EINT0_EN_B2);
 
 	/* Report initial state and poll EINT0_STATE BIT(14) cleanly */
-	regmap_read(regmap, MT6358_ACCDET_EINT0_STATE, &state);
-	mt6771_priv.jack_plugged = !(state & MT6358_ACCDET_EINT0_PIN_HIGH);
-	mt6771_priv.jack_ready = true;
+	ret = regmap_read(regmap, MT6358_ACCDET_EINT0_STATE, &state);
+	if (ret) {
+		dev_warn(card->dev, "failed to read ACCDET EINT0 state: %d\n", ret);
+		mt6771_priv.jack_plugged = false;
+	} else {
+		mt6771_priv.jack_plugged = !(state & MT6358_ACCDET_EINT0_PIN_HIGH);
+	}
+	WRITE_ONCE(mt6771_priv.jack_ready, true);
 	snd_soc_jack_report(&mt6771_priv.hp_jack,
 			    mt6771_priv.jack_plugged ? SND_JACK_HEADPHONE : 0,
 			    SND_JACK_HEADPHONE);
 	dev_info(card->dev, "MT6358 ACCDET EINT0 jack detection enabled (initial=%s state=0x%x)\n",
 		 mt6771_priv.jack_plugged ? "inserted" : "removed", state);
 
-	INIT_DELAYED_WORK(&mt6771_priv.jack_work, mt6771_jack_poll_work_fn);
 	schedule_delayed_work(&mt6771_priv.jack_work, msecs_to_jiffies(250));
 }
 
@@ -418,8 +437,13 @@ static int mt6771_mt6358_dev_probe(struct platform_device *pdev)
 		dai_link->platforms->of_node = platform_node;
 	}
 
-	mt6771_priv.jack_enabled = platform_get_irq_byname_optional(pdev,
-								    "accdet-eint0") > 0;
+	INIT_DELAYED_WORK(&mt6771_priv.jack_work, mt6771_jack_poll_work_fn);
+	ret = platform_get_irq_byname_optional(pdev, "accdet-eint0");
+	if (ret == -EPROBE_DEFER) {
+		of_node_put(platform_node);
+		return ret;
+	}
+	mt6771_priv.jack_enabled = ret > 0;
 
 	card->dev = &pdev->dev;
 
@@ -427,8 +451,7 @@ static int mt6771_mt6358_dev_probe(struct platform_device *pdev)
 	of_node_put(platform_node);
 	if (ret) {
 		cancel_delayed_work_sync(&mt6771_mt6358_defaults_work);
-		if (mt6771_priv.jack_ready)
-			cancel_delayed_work_sync(&mt6771_priv.jack_work);
+		mt6771_mt6358_teardown_jack();
 	}
 	return ret;
 }
@@ -436,14 +459,7 @@ static int mt6771_mt6358_dev_probe(struct platform_device *pdev)
 static void mt6771_mt6358_dev_remove(struct platform_device *pdev)
 {
 	cancel_delayed_work_sync(&mt6771_mt6358_defaults_work);
-	if (mt6771_priv.jack_ready) {
-		mt6771_priv.jack_ready = false;
-		cancel_delayed_work_sync(&mt6771_priv.jack_work);
-		if (mt6771_priv.pmic_regmap)
-			regmap_update_bits(mt6771_priv.pmic_regmap,
-					   MT6358_ACCDET_CTRL,
-					   MT6358_ACCDET_EINT0_EN_B2, 0);
-	}
+	mt6771_mt6358_teardown_jack();
 }
 
 static const struct of_device_id mt6771_mt6358_dt_match[] = {
