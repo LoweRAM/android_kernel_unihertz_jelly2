@@ -181,6 +181,7 @@
 					  <0x000a5800>;	/* FW start addr */
 		};
 	};
+
 	sound: mt6771-sound {
 		compatible = "mediatek,mt6771-mt6358-sound";
 		mediatek,platform = <&afe>;

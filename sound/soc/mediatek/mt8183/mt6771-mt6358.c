@@ -5,7 +5,6 @@
 
 #include <linux/module.h>
 #include <linux/of.h>
-#include <linux/pinctrl/consumer.h>
 #include <linux/platform_device.h>
 #include <linux/workqueue.h>
 #include <sound/control.h>
@@ -51,7 +50,7 @@ SND_SOC_DAILINK_DEFS(primary_codec,
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 
 static struct snd_soc_dai_link mt6771_mt6358_dai_links[] = {
-	/* FE */
+	/* FE (capital 'L' in "PLayback" matches MediaTek's audio.primary.mt6771.so lookup) */
 	{
 		.name = "MultiMedia1_PLayback",
 		.stream_name = "MultiMedia1_PLayback",
@@ -122,8 +121,10 @@ static int mt6771_set_mixer_val(struct snd_soc_card *card, const char *name,
 	struct snd_ctl_elem_value ucontrol;
 	int ret;
 
+	down_read(&card->snd_card->controls_rwsem);
 	kctl = snd_soc_card_get_kcontrol(card, name);
 	if (!kctl || !kctl->put) {
+		up_read(&card->snd_card->controls_rwsem);
 		dev_warn(card->dev, "mixer control '%s' not found\n", name);
 		return -ENOENT;
 	}
@@ -131,6 +132,7 @@ static int mt6771_set_mixer_val(struct snd_soc_card *card, const char *name,
 	memset(&ucontrol, 0, sizeof(ucontrol));
 	ucontrol.value.integer.value[0] = val;
 	ret = kctl->put(kctl, &ucontrol);
+	up_read(&card->snd_card->controls_rwsem);
 	if (ret < 0)
 		dev_warn(card->dev, "mixer '%s' put(%ld) failed: %d\n",
 			 name, val, ret);
@@ -147,8 +149,10 @@ static int mt6771_set_mixer_enum(struct snd_soc_card *card, const char *name,
 	struct snd_ctl_elem_value ucontrol;
 	int ret;
 
+	down_read(&card->snd_card->controls_rwsem);
 	kctl = snd_soc_card_get_kcontrol(card, name);
 	if (!kctl || !kctl->put) {
+		up_read(&card->snd_card->controls_rwsem);
 		dev_warn(card->dev, "enum control '%s' not found\n", name);
 		return -ENOENT;
 	}
@@ -156,6 +160,7 @@ static int mt6771_set_mixer_enum(struct snd_soc_card *card, const char *name,
 	memset(&ucontrol, 0, sizeof(ucontrol));
 	ucontrol.value.enumerated.item[0] = idx;
 	ret = kctl->put(kctl, &ucontrol);
+	up_read(&card->snd_card->controls_rwsem);
 	if (ret < 0)
 		dev_warn(card->dev, "enum '%s' put(%u) failed: %d\n",
 			 name, idx, ret);
@@ -165,7 +170,7 @@ static int mt6771_set_mixer_enum(struct snd_soc_card *card, const char *name,
 	return ret;
 }
 
-static int mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
+static void mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
 {
 	static const char * const switches[] = {
 		"ADDA_DL_CH1 DL1_CH1",
@@ -183,6 +188,9 @@ static int mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
 	};
 	int i;
 
+	if (!card->snd_card || !card->dapm)
+		return;
+
 	for (i = 0; i < ARRAY_SIZE(switches); i++)
 		mt6771_set_mixer_val(card, switches[i], 1);
 
@@ -194,8 +202,6 @@ static int mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
 	mt6771_set_mixer_enum(card, "HPL Mux", 2);
 	mt6771_set_mixer_enum(card, "HPR Mux", 2);
 	snd_soc_dapm_sync(card->dapm);
-
-	return 0;
 }
 
 static struct snd_soc_card mt6771_mt6358_card;
@@ -250,6 +256,8 @@ static int mt6771_mt6358_dev_probe(struct platform_device *pdev)
 
 	ret = devm_snd_soc_register_card(&pdev->dev, card);
 	of_node_put(platform_node);
+	if (ret)
+		cancel_delayed_work_sync(&mt6771_mt6358_defaults_work);
 	return ret;
 }
 
