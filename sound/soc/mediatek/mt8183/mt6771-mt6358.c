@@ -3,14 +3,60 @@
 // Minimal ASoC machine driver for MT6771/MT8183 boards with MT6358 PMIC codec
 // (e.g., Unihertz Jelly 2).
 
+#include <linux/mfd/mt6397/core.h>
 #include <linux/module.h>
 #include <linux/of.h>
 #include <linux/platform_device.h>
+#include <linux/regmap.h>
 #include <linux/workqueue.h>
 #include <sound/control.h>
+#include <sound/jack.h>
 #include <sound/soc.h>
 
 #include "mt8183-afe-common.h"
+
+/* MT6358 PMIC ACCDET EINT0 registers & bits (3.5mm jack detection) */
+#define MT6358_AUD_TOP_CKPDN_CON0	0x220c
+#define MT6358_AUD_TOP_RST_CON0		0x2220
+#define MT6358_RG_ACCDET_CK_PDN_B0	BIT(0)
+#define MT6358_RG_ACCDET_RST_B1		BIT(1)
+
+#define MT6358_AUDENC_ANA_CON6		0x2394
+#define MT6358_AUDENC_ANA_CON10		0x239c
+#define MT6358_AUDENC_ANA_CON11		0x239e
+#define MT6358_RG_AUDSPARE_FSTDSCHRG	(BIT(5) | BIT(6))
+#define MT6358_RG_AUD_MICBIAS1_LOWP_EN	BIT(2)
+#define MT6358_ACCDET_MIC_VOL_6		(6 << 4)
+#define MT6358_ACCDET_MODE_ANA11_MODE1	0x0807
+
+#define MT6358_ACCDET_CTRL		0x250a
+#define MT6358_ACCDET_EINT0_EN_B2	BIT(2)
+
+#define MT6358_ACCDET_STATE_SWCTRL	0x250c
+#define MT6358_ACCDET_EINT0_PWM_EN_B3	BIT(3)
+#define MT6358_ACCDET_EINT0_PWM_IDLE_B11 BIT(11)
+
+#define MT6358_ACCDET_EINT0_CTL		0x2526
+#define MT6358_ACCDET_EINT0_DEB_CLR	GENMASK(6, 3)
+#define MT6358_ACCDET_EINT0_DEB_IN_256	(0x0e << 3)
+#define MT6358_ACCDET_EINT0_PWM_THRSH_MASK GENMASK(10, 8)
+#define MT6358_ACCDET_EINT0_PWM_THRSH	(0x06 << 8)
+#define MT6358_ACCDET_EINT0_PWM_WIDTH_MASK GENMASK(13, 12)
+#define MT6358_ACCDET_EINT0_PWM_WIDTH	(0x02 << 12)
+
+#define MT6358_ACCDET_EINT0_STATE	0x252c
+#define MT6358_ACCDET_EINT0_PIN_HIGH	BIT(14)
+
+struct mt6771_mt6358_priv {
+	struct snd_soc_jack hp_jack;
+	struct regmap *pmic_regmap;
+	struct delayed_work jack_work;
+	bool jack_plugged;
+	bool jack_ready;
+	bool jack_enabled;
+};
+
+static struct mt6771_mt6358_priv mt6771_priv;
 
 /* FE */
 SND_SOC_DAILINK_DEFS(playback1,
@@ -170,6 +216,143 @@ static int mt6771_set_mixer_enum(struct snd_soc_card *card, const char *name,
 	return ret;
 }
 
+static struct snd_soc_card mt6771_mt6358_card;
+
+static void mt6771_jack_poll_work_fn(struct work_struct *work)
+{
+	struct regmap *regmap = mt6771_priv.pmic_regmap;
+	unsigned int state = 0;
+	bool plugged;
+
+	if (!regmap || !READ_ONCE(mt6771_priv.jack_ready))
+		return;
+
+	if (regmap_read(regmap, MT6358_ACCDET_EINT0_STATE, &state) == 0) {
+		/* LEVEL_LOW EINT0: BIT(14) == 0 means inserted (0x8000), 1 means removed (0xc000). */
+		plugged = !(state & MT6358_ACCDET_EINT0_PIN_HIGH);
+		if (plugged != mt6771_priv.jack_plugged) {
+			mt6771_priv.jack_plugged = plugged;
+			snd_soc_jack_report(&mt6771_priv.hp_jack,
+					    plugged ? SND_JACK_HEADPHONE : 0,
+					    SND_JACK_HEADPHONE);
+			dev_info(mt6771_mt6358_card.dev,
+				 "headphone jack %s (state=0x%x)\n",
+				 plugged ? "inserted" : "removed", state);
+		}
+	}
+
+	if (READ_ONCE(mt6771_priv.jack_ready))
+		schedule_delayed_work(&mt6771_priv.jack_work,
+				      msecs_to_jiffies(250));
+}
+
+static void mt6771_mt6358_teardown_jack(void)
+{
+	WRITE_ONCE(mt6771_priv.jack_ready, false);
+	cancel_delayed_work_sync(&mt6771_priv.jack_work);
+	if (mt6771_priv.pmic_regmap)
+		regmap_update_bits(mt6771_priv.pmic_regmap,
+				   MT6358_ACCDET_CTRL,
+				   MT6358_ACCDET_EINT0_EN_B2, 0);
+}
+
+static void mt6771_mt6358_init_jack(struct snd_soc_card *card)
+{
+	struct snd_soc_pcm_runtime *rtd;
+	struct snd_soc_dai *codec_dai;
+	struct mt6397_chip *mt6397;
+	struct regmap *regmap = NULL;
+	unsigned int state = 0;
+	int ret;
+
+	if (!mt6771_priv.jack_enabled)
+		return;
+
+	for_each_card_rtds(card, rtd) {
+		if (!strcmp(rtd->dai_link->name, "Primary Codec")) {
+			codec_dai = snd_soc_rtd_to_codec(rtd, 0);
+			if (codec_dai && codec_dai->component &&
+			    codec_dai->component->dev &&
+			    codec_dai->component->dev->parent) {
+				mt6397 = dev_get_drvdata(
+					codec_dai->component->dev->parent);
+				if (mt6397)
+					regmap = mt6397->regmap;
+			}
+			break;
+		}
+	}
+	if (!regmap) {
+		dev_warn(card->dev, "MT6358 PMIC regmap not found; jack disabled\n");
+		return;
+	}
+	mt6771_priv.pmic_regmap = regmap;
+
+	ret = snd_soc_card_jack_new(card, "Headphones", SND_JACK_HEADPHONE,
+				    &mt6771_priv.hp_jack);
+	if (ret) {
+		dev_warn(card->dev, "failed to create headphone jack: %d\n", ret);
+		return;
+	}
+
+	/* Power on ACCDET clock and pulse reset (matches kernel_4_14 accdet_init_once) */
+	regmap_update_bits(regmap, MT6358_AUD_TOP_CKPDN_CON0,
+			   MT6358_RG_ACCDET_CK_PDN_B0, 0);
+	regmap_update_bits(regmap, MT6358_AUD_TOP_RST_CON0,
+			   MT6358_RG_ACCDET_RST_B1, MT6358_RG_ACCDET_RST_B1);
+	regmap_update_bits(regmap, MT6358_AUD_TOP_RST_CON0,
+			   MT6358_RG_ACCDET_RST_B1, 0);
+
+	/* Analog micbias vol=6, ACC mode=1, and fast discharge for LEVEL_LOW */
+	regmap_update_bits(regmap, MT6358_AUDENC_ANA_CON10,
+			   MT6358_ACCDET_MIC_VOL_6 | MT6358_RG_AUD_MICBIAS1_LOWP_EN,
+			   MT6358_ACCDET_MIC_VOL_6 | MT6358_RG_AUD_MICBIAS1_LOWP_EN);
+	regmap_update_bits(regmap, MT6358_AUDENC_ANA_CON11,
+			   MT6358_ACCDET_MODE_ANA11_MODE1,
+			   MT6358_ACCDET_MODE_ANA11_MODE1);
+	regmap_update_bits(regmap, MT6358_AUDENC_ANA_CON6,
+			   MT6358_RG_AUDSPARE_FSTDSCHRG,
+			   MT6358_RG_AUDSPARE_FSTDSCHRG);
+
+	/* Configure EINT0 PWM width/threshold and debounce */
+	regmap_update_bits(regmap, MT6358_ACCDET_EINT0_CTL,
+			   MT6358_ACCDET_EINT0_PWM_THRSH_MASK |
+			   MT6358_ACCDET_EINT0_PWM_WIDTH_MASK |
+			   MT6358_ACCDET_EINT0_DEB_CLR,
+			   MT6358_ACCDET_EINT0_PWM_THRSH |
+			   MT6358_ACCDET_EINT0_PWM_WIDTH |
+			   MT6358_ACCDET_EINT0_DEB_IN_256);
+
+	/* Enable EINT0 PWM and idle high */
+	regmap_update_bits(regmap, MT6358_ACCDET_STATE_SWCTRL,
+			   MT6358_ACCDET_EINT0_PWM_EN_B3 |
+			   MT6358_ACCDET_EINT0_PWM_IDLE_B11,
+			   MT6358_ACCDET_EINT0_PWM_EN_B3 |
+			   MT6358_ACCDET_EINT0_PWM_IDLE_B11);
+
+	/* Enable ACCDET EINT0 hardware comparator */
+	regmap_update_bits(regmap, MT6358_ACCDET_CTRL,
+			   MT6358_ACCDET_EINT0_EN_B2,
+			   MT6358_ACCDET_EINT0_EN_B2);
+
+	/* Report initial state and poll EINT0_STATE BIT(14) cleanly */
+	ret = regmap_read(regmap, MT6358_ACCDET_EINT0_STATE, &state);
+	if (ret) {
+		dev_warn(card->dev, "failed to read ACCDET EINT0 state: %d\n", ret);
+		mt6771_priv.jack_plugged = false;
+	} else {
+		mt6771_priv.jack_plugged = !(state & MT6358_ACCDET_EINT0_PIN_HIGH);
+	}
+	WRITE_ONCE(mt6771_priv.jack_ready, true);
+	snd_soc_jack_report(&mt6771_priv.hp_jack,
+			    mt6771_priv.jack_plugged ? SND_JACK_HEADPHONE : 0,
+			    SND_JACK_HEADPHONE);
+	dev_info(card->dev, "MT6358 ACCDET EINT0 jack detection enabled (initial=%s state=0x%x)\n",
+		 mt6771_priv.jack_plugged ? "inserted" : "removed", state);
+
+	schedule_delayed_work(&mt6771_priv.jack_work, msecs_to_jiffies(250));
+}
+
 static void mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
 {
 	static const char * const switches[] = {
@@ -202,6 +385,8 @@ static void mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
 	mt6771_set_mixer_enum(card, "HPL Mux", 2);
 	mt6771_set_mixer_enum(card, "HPR Mux", 2);
 	snd_soc_dapm_sync(card->dapm);
+
+	mt6771_mt6358_init_jack(card);
 }
 
 static struct snd_soc_card mt6771_mt6358_card;
@@ -252,18 +437,29 @@ static int mt6771_mt6358_dev_probe(struct platform_device *pdev)
 		dai_link->platforms->of_node = platform_node;
 	}
 
+	INIT_DELAYED_WORK(&mt6771_priv.jack_work, mt6771_jack_poll_work_fn);
+	ret = platform_get_irq_byname_optional(pdev, "accdet-eint0");
+	if (ret == -EPROBE_DEFER) {
+		of_node_put(platform_node);
+		return ret;
+	}
+	mt6771_priv.jack_enabled = ret > 0;
+
 	card->dev = &pdev->dev;
 
 	ret = devm_snd_soc_register_card(&pdev->dev, card);
 	of_node_put(platform_node);
-	if (ret)
+	if (ret) {
 		cancel_delayed_work_sync(&mt6771_mt6358_defaults_work);
+		mt6771_mt6358_teardown_jack();
+	}
 	return ret;
 }
 
 static void mt6771_mt6358_dev_remove(struct platform_device *pdev)
 {
 	cancel_delayed_work_sync(&mt6771_mt6358_defaults_work);
+	mt6771_mt6358_teardown_jack();
 }
 
 static const struct of_device_id mt6771_mt6358_dt_match[] = {
