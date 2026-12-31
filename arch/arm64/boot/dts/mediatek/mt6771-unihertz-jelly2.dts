@@ -186,7 +186,7 @@
 		compatible = "mediatek,mt6771-mt6358-sound";
 		mediatek,platform = <&afe>;
 		pinctrl-names = "default";
-		pinctrl-0 = <&aud_pins_default>;
+		pinctrl-0 = <&aud_pins_default &smartpa_pins>;
 		interrupt-parent = <&pmic>;
 		interrupts = <134 IRQ_TYPE_LEVEL_HIGH>; /* MT6358_IRQ_ACCDET_EINT0 */
 		interrupt-names = "accdet-eint0";
@@ -289,6 +289,18 @@
 		touchscreen-size-y = <854>;
 		pinctrl-names = "default";
 		pinctrl-0 = <&touchscreen_pins>;
+	};
+};
+
+&i2c6 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&i2c6_pins>;
+	clock-frequency = <400000>;
+	status = "okay";
+
+	speaker_amp@34 {
+		compatible = "foursemi,fs16xx";
+		reg = <0x34>;
 	};
 };
 
@@ -411,6 +423,15 @@
 		};
 	};
 
+	i2c6_pins: i2c6-pins {
+		pins-i2c {
+			pinmux = <PINMUX_GPIO11__FUNC_SCL6>,
+				 <PINMUX_GPIO12__FUNC_SDA6>;
+			bias-pull-up;
+			input-enable;
+		};
+	};
+
 	i2c11_pins: i2c11-pins {
 		pins-i2c {
 			pinmux = <PINMUX_GPIO48__FUNC_SCL5>,
@@ -422,6 +443,15 @@
 		pins-rst {
 			pinmux = <PINMUX_GPIO45__FUNC_GPIO45>;
 			output-high;
+		};
+	};
+
+	smartpa_pins: smartpa-pins {
+		pins-i2s {
+			pinmux = <PINMUX_GPIO170__FUNC_I2S3_BCK>,
+				 <PINMUX_GPIO171__FUNC_I2S3_LRCK>,
+				 <PINMUX_GPIO172__FUNC_I2S3_DO>,
+				 <PINMUX_GPIO174__FUNC_I2S0_DI>;
 		};
 	};
 

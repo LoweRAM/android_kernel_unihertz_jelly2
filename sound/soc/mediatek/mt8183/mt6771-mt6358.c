@@ -11,6 +11,7 @@
 #include <linux/workqueue.h>
 #include <sound/control.h>
 #include <sound/jack.h>
+#include <sound/pcm_params.h>
 #include <sound/soc.h>
 
 #include "mt8183-afe-common.h"
@@ -95,6 +96,26 @@ SND_SOC_DAILINK_DEFS(primary_codec,
 	DAILINK_COMP_ARRAY(COMP_CODEC("mt6358-sound", "mt6358-snd-codec-aif1")),
 	DAILINK_COMP_ARRAY(COMP_EMPTY()));
 
+SND_SOC_DAILINK_DEFS(i2s3_amp,
+	DAILINK_COMP_ARRAY(COMP_CPU("I2S3")),
+	DAILINK_COMP_ARRAY(COMP_CODEC("fs16xx.6-0034", "fs16xx-aif")),
+	DAILINK_COMP_ARRAY(COMP_EMPTY()));
+
+static int mt6771_i2s_hw_params(struct snd_pcm_substream *substream,
+				struct snd_pcm_hw_params *params)
+{
+	struct snd_soc_pcm_runtime *rtd = snd_soc_substream_to_rtd(substream);
+	unsigned int rate = params_rate(params);
+	unsigned int mclk_fs = rate * 128;
+
+	return snd_soc_dai_set_sysclk(snd_soc_rtd_to_cpu(rtd, 0),
+				      0, mclk_fs, SND_SOC_CLOCK_OUT);
+}
+
+static const struct snd_soc_ops mt6771_i2s_ops = {
+	.hw_params = mt6771_i2s_hw_params,
+};
+
 static struct snd_soc_dai_link mt6771_mt6358_dai_links[] = {
 	/* FE (capital 'L' in "PLayback" matches MediaTek's audio.primary.mt6771.so lookup) */
 	{
@@ -157,6 +178,13 @@ static struct snd_soc_dai_link mt6771_mt6358_dai_links[] = {
 		.no_pcm = 1,
 		.ignore_suspend = 1,
 		SND_SOC_DAILINK_REG(primary_codec),
+	},
+	{
+		.name = "I2S3 Speaker Amp",
+		.no_pcm = 1,
+		.ignore_suspend = 1,
+		.ops = &mt6771_i2s_ops,
+		SND_SOC_DAILINK_REG(i2s3_amp),
 	},
 };
 
@@ -368,6 +396,12 @@ static void mt6771_mt6358_apply_defaults(struct snd_soc_card *card)
 		"UL2_CH2 ADDA_UL_CH2",
 		"UL3_CH1 ADDA_UL_CH1",
 		"UL3_CH2 ADDA_UL_CH2",
+		"I2S3_CH1 DL1_CH1",
+		"I2S3_CH2 DL1_CH2",
+		"I2S3_CH1 DL2_CH1",
+		"I2S3_CH2 DL2_CH2",
+		"I2S3_CH1 DL3_CH1",
+		"I2S3_CH2 DL3_CH2",
 	};
 	int i;
 
