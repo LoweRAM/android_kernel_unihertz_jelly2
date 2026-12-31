@@ -1339,6 +1339,11 @@ config SND_SOC_FS_AMP_LIB
 	select CRC16
 	tristate
 
+config SND_SOC_FS16XX
+	tristate 'FourSemi FS16xx/FS18xx SmartPA audio amplifier'
+	depends on I2C
+	select REGMAP_I2C
+
 config SND_SOC_FS210X
 	tristate 'FourSemi FS2104/5S digital audio amplifier'
 	depends on I2C
